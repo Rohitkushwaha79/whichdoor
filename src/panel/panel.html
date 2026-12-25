@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title></title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1 class="brand">
+      <svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true">
+        <path class="brand-light" d="M8 3h9v14H8z"/><path class="brand-leaf" d="M9 3 3 1v18l6-2z"/>
+      </svg>
+      <span data-app-name></span>
+    </h1>
+    <nav class="top-actions" aria-label="Panel">
+      <button id="open-tab" class="quiet" type="button">Open in a tab</button>
+      <button id="settings-open" class="quiet" type="button">Settings</button>
+    </nav>
+  </header>
+  <p id="top-note" class="top-note" role="status"></p>
+
+  <main id="scroller">
+    <!-- First use -->
+    <section id="setup" class="setup" hidden>
+      <div id="setup-door" class="setup-door"></div>
+      <h2>Find the jobs you can get today</h2>
+      <p>An AI agent reads live job postings for you, and shows the exact line that blocks you from the rest.</p>
+      <form id="setup-form" novalidate>
+        <label for="setup-key">Gemini API key</label>
+        <div class="secret"><input id="setup-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="setup-help setup-error"><button type="button" class="quiet" data-reveal="setup-key" aria-label="Show Gemini API key">Show</button></div>
+        <p id="setup-error" class="field-error" role="alert"></p>
+        <p id="setup-help" class="help"><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Get a free key from Google</a>. It takes about a minute, and it stays in this browser.</p>
+        <button class="primary" type="submit">Save and continue</button>
+        <button id="setup-other" class="link" type="button">Use a different AI model</button>
+      </form>
+    </section>
+
+    <!-- Main screen -->
+    <div id="home" class="home" hidden>
+      <div id="side" class="side">
+      <section id="brief" class="brief" aria-label="Your search" hidden>
+        <div><p id="brief-role" class="brief-role"></p><p id="brief-rest" class="brief-rest"></p></div>
+        <button id="brief-edit" class="quiet" type="button">Change</button>
+      </section>
+
+      <form id="profile" class="profile" novalidate>
+        <div class="profile-head">
+          <h2>What are you looking for?</h2>
+        </div>
+        <section id="resume" class="resume" data-state="idle" aria-label="Fill from your resume">
+          <div id="resume-door" class="resume-door"></div>
+          <div class="resume-body">
+            <p id="resume-message" class="resume-message"></p>
+            <p id="resume-note" class="resume-note"></p>
+            <button id="resume-cancel" class="secondary small" type="button" hidden>Cancel</button>
+            <button id="resume-undo" class="secondary small" type="button" hidden>Undo</button>
+            <div id="resume-pick" class="resume-pick">
+              <input id="resume-file" class="hidden-text" type="file" accept=".pdf,.docx,.txt" aria-describedby="resume-help resume-privacy">
+              <label id="resume-label" class="pick" for="resume-file">Fill from my resume</label>
+              <p id="resume-help" class="help">Or drop it here. PDF, Word (.docx) or text, up to 5 MB.</p>
+            </div>
+          </div>
+          <p id="resume-privacy" class="help">Your resume is read on this computer. Its text is then sent once to your AI model, without your email and phone number. WhichDoor doesn't keep the file.</p>
+        </section>
+        <p class="by-hand">Or type it yourself. <button id="example" class="link" type="button">Try an example</button></p>
+        <span id="from-resume" hidden>Filled from your resume.</span>
+        <div class="field">
+          <label for="role">Dream role</label>
+          <input id="role" autocomplete="off" maxlength="80" placeholder="Data analyst" aria-describedby="role-error">
+          <p id="role-error" class="field-error"></p>
+        </div>
+        <div class="field">
+          <label for="skills">Your skills</label>
+          <textarea id="skills" rows="1" maxlength="2000" placeholder="Python, Excel" aria-describedby="skills-help skills-error"></textarea>
+          <p id="skills-help" class="help">List every tool you know, such as Python or SQL. WhichDoor treats missing skills as blockers.</p>
+          <p id="skills-error" class="field-error"></p>
+        </div>
+        <div class="pair">
+          <div class="field">
+            <label for="years">Years of experience</label>
+            <input id="years" type="number" inputmode="decimal" min="0" max="50" step="0.5" placeholder="0" aria-describedby="years-error">
+            <p id="years-error" class="field-error"></p>
+          </div>
+          <div class="field">
+            <label for="country">Country</label>
+            <select id="country"></select>
+          </div>
+        </div>
+        <div class="pair">
+          <div class="field">
+            <label for="place">City or remote <span class="optional">optional</span></label>
+            <input id="place" autocomplete="off" maxlength="80" placeholder="Pune, remote">
+          </div>
+          <div class="field">
+            <label for="education">Education <span class="optional">optional</span></label>
+            <input id="education" autocomplete="off" maxlength="120" placeholder="BSc Statistics">
+          </div>
+        </div>
+        <div class="field">
+          <label for="languages">Languages <span class="optional">optional</span></label>
+          <input id="languages" autocomplete="off" maxlength="120" placeholder="English, Hindi">
+        </div>
+        <div class="profile-actions">
+          <button class="primary" type="submit">Find my doors</button>
+          <button id="paste-toggle" class="secondary" type="button" aria-expanded="false" aria-controls="paste">Paste a job</button>
+        </div>
+        <div id="paste" class="paste" hidden>
+          <label for="paste-text">Text of the job posting</label>
+          <textarea id="paste-text" rows="5" aria-describedby="paste-help paste-error"></textarea>
+          <p id="paste-help" class="help">Copy the whole posting from any site, such as LinkedIn or Naukri. It is checked in your next search.</p>
+          <p id="paste-error" class="field-error" role="alert"></p>
+          <button id="paste-add" class="secondary" type="button">Add this job</button>
+        </div>
+        <ul id="pasted" class="pasted" aria-label="Pasted jobs for your next search"></ul>
+      </form>
+
+      <section id="outcome" class="outcome" tabindex="-1" aria-label="How the search ended" hidden>
+        <p id="outcome-text"></p>
+        <button id="outcome-action" class="link" type="button" hidden></button>
+      </section>
+      </div>
+
+      <section id="results" hidden>
+        <div class="hall">
+          <div id="hallway" class="hallway" aria-hidden="true"></div>
+          <dl id="counts" class="counts">
+            <div class="count open"><dt>open</dt><dd id="count-open">0</dd></div>
+            <div class="count closed"><dt>closed</dt><dd id="count-closed">0</dd></div>
+            <div class="count unsure"><dt>unsure</dt><dd id="count-unsure">0</dd></div>
+          </dl>
+          <p id="checked" class="checked"></p>
+          <div id="tabs" class="tabs" role="tablist" aria-label="Results">
+            <button id="tab-doors" role="tab" type="button" aria-controls="doors" aria-selected="true">Doors</button>
+            <button id="tab-steps" role="tab" type="button" aria-controls="steps" aria-selected="false" tabindex="-1">Agent steps</button>
+          </div>
+        </div>
+
+        <div id="doors" class="doors" role="tabpanel" aria-labelledby="tab-doors" tabindex="0">
+          <p class="meaning">Open means you appear to meet the stated requirements, not that you'll get the job.</p>
+          <section id="answer" class="answer" hidden><h2 id="answer-title"></h2><p id="answer-text"></p></section>
+          <div id="door-groups"></div>
+        </div>
+
+        <div id="steps" class="steps" role="tabpanel" aria-labelledby="tab-steps" tabindex="0" hidden>
+          <h2 class="steps-title">Agent steps</h2>
+          <div class="log-bar">
+            <button id="log-copy" class="secondary small" type="button" disabled>Copy log</button>
+            <button id="log-save" class="secondary small" type="button" disabled>Save log</button>
+            <span id="log-status" class="log-status" role="status"></span>
+          </div>
+          <div id="past" class="past" hidden><label for="past-runs">Showing</label><select id="past-runs"></select></div>
+          <ol id="step-list" class="step-list"></ol>
+          <p id="thinking" class="thinking" hidden><span class="thinking-door" aria-hidden="true"></span><span id="thinking-text"></span></p>
+        </div>
+      </section>
+    </div>
+
+    <!-- Settings -->
+    <section id="settings" class="settings" aria-labelledby="settings-title" hidden>
+      <div class="settings-head"><h2 id="settings-title" tabindex="-1">Settings</h2><button id="settings-close" class="quiet" type="button">Close</button></div>
+      <p id="settings-message" class="settings-message" role="alert" hidden></p>
+      <form id="settings-form" novalidate>
+        <fieldset id="models"><legend>AI model</legend></fieldset>
+        <fieldset id="keys"><legend>Keys</legend></fieldset>
+        <div class="save-row">
+          <button class="primary" type="submit">Save settings</button>
+          <p id="settings-status" role="status"></p>
+        </div>
+      </form>
+      <section class="privacy">
+        <h3>Your privacy</h3>
+        <p>Your skills and goal are sent to the AI provider you choose. On Gemini's free tier, Google may use this content to improve its products, so don't include private details.</p>
+        <p>Your keys, profile and last 20 searches are saved only in this browser. The browser doesn't encrypt them, so avoid saving keys on a shared computer. Each key is sent only to its own service.</p>
+        <button id="clear" class="danger" type="button">Clear my data</button>
+        <div id="clear-confirm" class="confirm" role="group" aria-labelledby="clear-question" hidden>
+          <p id="clear-question">Delete your keys, profile and all past searches from this browser? This can't be undone.</p>
+          <button id="clear-yes" class="danger" type="button">Delete everything</button>
+          <button id="clear-no" class="secondary" type="button">Keep my data</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer id="dock" class="dock" hidden>
+    <div id="running" class="running" hidden>
+      <div><p id="running-text" class="running-text"></p><p class="running-note"><span id="running-clock" aria-hidden="true"></span> Keep this open. Closing it stops the search.</p></div>
+      <button id="stop" class="stop" type="button">Stop</button>
+    </div>
+    <form id="whatif" class="whatif" novalidate hidden>
+      <label for="whatif-text">What if I…</label>
+      <input id="whatif-text" autocomplete="off" maxlength="200" placeholder="learn SQL">
+      <button class="primary" type="submit">Ask</button>
+    </form>
+  </footer>
+  <div id="announcer" class="hidden-text" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "name": "whichdoor",
+  "version": "0.1.0",
+  "description": "An AI agent that shows which jobs you can get today, and the exact line that blocks you from the rest",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=25" },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc",
+    "test": "node --test \"test/unit/*.test.ts\" \"test/agent/*.test.ts\"",
+    "test:live": "node --test \"test/live/*.test.ts\"",
+    "test:browser": "node test/browser/run.mjs",
+    "eval": "node test/eval/run.ts",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "agent": "node scripts/agent.ts"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}
