@@ -664,6 +664,15 @@ describe("check_door", () => {
     assert.equal(data(await graduate.run("check_door", judge("J1", yes(PYTHON), degree(mba), degree(either)))).recorded, "open");
   });
 
+  test("years are checked against the quoted line too, also when written as words", async () => {
+    const lines = ["Applicants must have completed four or more years in data management", "5-7 yrs in analytics", "2+ years of experience, ideally in banking", "1 to 3 years in reporting", "Five years in sales or one year in support"];
+    const text = `${FILLER}\nRequirements:\n- Good Python skills\n${lines.map((line) => `- ${line}`).join("\n")}`;
+    const attempt = async (quote: string, years = 1) => (await withReadJob({ years }, text)).run("check_door", judge("J1", yes(PYTHON), yes({ type: "experience", needs: "relevant experience", quote })));
+    for (const line of lines.slice(0, 2)) assert.match(error(await attempt(line), "not_enough_years").message, /has 1 years?/);
+    for (const line of lines.slice(2)) assert.ok(!JSON.stringify(await attempt(line)).includes("not_enough_years"), line);
+    assert.ok(!JSON.stringify(await attempt(lines[0]!, 4)).includes("not_enough_years"));
+  });
+
   test("skills left out of a quoted line are asked about once before a door opens", async () => {
     const line = "Strong proficiency in SQL and Excel, plus experience with BI tools such as Tableau or Power BI";
     const text = `${FILLER}\nRequirements:\n- ${line}`;

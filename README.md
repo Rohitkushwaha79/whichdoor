@@ -134,14 +134,14 @@ Measured on 25 December 2026 with Gemini 3.5 Flash-Lite on 33 labelled postings:
 
 | Measure | Result | Target | Met |
 |---|---|---|---|
-| Shown quotes that exist in the posting | 100% (39 of 39) | 100% | Yes |
-| Closed jobs wrongly marked open | 0 of 15 | At most 1 in 20 | Yes |
+| Shown quotes that exist in the posting | 100% (42 of 42) | 100% | Yes |
+| Closed jobs wrongly marked open | 1 of 15 | At most 1 in 20 | **No** |
 | "Unsure" verdicts | 9% (3 of 33) | At most 20% | Yes |
-| Verdicts matching the label, excluding "unsure" | **77% (23 of 30)** | At least 85% | **No** |
+| Verdicts matching the label, excluding "unsure" | **80% (24 of 30)** | At least 85% | **No** |
 
 **What this means:** most mistakes are too strict. WhichDoor sometimes closes a job over a soft requirement that a person would ignore, so read the quoted line before you skip a job.
 
-**How far to trust it:** the labels were drafted by AI and are awaiting human review. The agent was also improved using these same postings, so new ones could score lower. The AI answers a little differently each time: the last three tests gave 81%, 77% and 77%, with small fixes in between. One more check, for skills left out of a quoted line, was added after the last test.
+**How far to trust it:** the labels were drafted by AI and are awaiting human review. The agent was also improved using these same postings, so new ones could score lower. The AI answers a little differently each time: the last four tests gave 81%, 77%, 77% and 80%, with small fixes in between. The one job wrongly marked open asked for "four or more years" in words. That is now fixed and has its own test, but the full accuracy test has not been repeated since.
 
 ## Limits
 

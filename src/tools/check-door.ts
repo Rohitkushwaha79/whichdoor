@@ -181,6 +181,7 @@ function findDoubts(requirements: Requirement[], profile: Profile): Doubt[] {
     // "0-2 years in sales" accepts someone who has never worked in sales, and "any city" accepts every city.
     const acceptsAll = (type === "experience" && STARTS_AT_ZERO.test(quote)) || (type === "location" && /\bany(?:where)?\b/i.test(profile.place ?? ""));
     if (!met && acceptsAll) return [{ kind: "already_met", requirement }];
+    if (type === "experience" && met && (yearsInLine(quote) ?? 0) > profile.years) return [{ kind: "years", requirement }];
     const years = type === "experience" ? plainYears(needs) : undefined;
     if (years === undefined || years <= profile.years === met) return [];
     return [{ kind: met ? "years" : "already_met", requirement }];
@@ -232,6 +233,16 @@ function explainDoubts(doubts: Doubt[], profile: Profile): Problem[] {
 function plainYears(needs: string): number | undefined {
   const years = /^(\d+(?:\.\d+)?)(?:\s*(?:[-–—]|to)\s*\d+(?:\.\d+)?)?\s*\+?\s*(?:years?|yrs?)(?:\s+(?:of\s+)?experience)?$/i.exec(needs)?.[1];
   return years === undefined ? undefined : Number(years);
+}
+
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/** The fewest years a line asks for, such as 4 for "four or more years". Undefined when it states none, or only prefers them. */
+function yearsInLine(line: string): number | undefined {
+  if (/prefer|ideal|a plus|bonus|nice to have|desirable/i.test(line)) return undefined;
+  const digits = line.replace(/\b[a-z]+\b/gi, (word) => { const n = NUMBER_WORDS.indexOf(word.toLowerCase()); return n < 0 ? word : String(n); });
+  const found = [...digits.matchAll(/(\d+(?:\.\d+)?)\s*(?:\+|(?:[-–—]|to)\s*\d+(?:\.\d+)?\s*\+?|or more|plus)?\s*(?:years?|yrs?)\b/gi)].map(([, years]) => Number(years));
+  return found.length ? Math.min(...found) : undefined;
 }
 
 /** Small models tend to list the easy requirements only, and that would open the door. */
