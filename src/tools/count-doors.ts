@@ -47,7 +47,7 @@ export const countDoors: Tool = {
 };
 
 /** Jobs the AI opened, or the user pasted, that would otherwise be forgotten without a word. */
-function notJudged(registry: JobRegistry, { opened, read }: RunState): string[] {
+export function notJudged(registry: JobRegistry, { opened, read }: RunState): string[] {
   const judged = new Set(registry.doors().map((door) => door.jobId));
   // An opened job may since have been merged into another one, so its current ID is looked up.
   const openedIds = new Set([...opened, ...read.keys()].map((id) => registry.get(id)?.id));

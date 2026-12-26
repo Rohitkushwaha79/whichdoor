@@ -4,7 +4,11 @@ import { httpsUrl } from "./boards.ts";
 import { tidy } from "./html.ts";
 import type { Http } from "./http.ts";
 
-const MAX_RESULTS = 8;
+const MAX_RESULTS = 10;
+/** Asked for in each search. More than needed, because many results turn out to be lists of jobs. */
+const ASK_FOR = 15;
+/** So that one website does not fill the whole result. */
+const MAX_PER_SITE = 3;
 const SNIPPET_CHARS = 300;
 
 /** Job sites that WhichDoor does not read automatically, and social media. */
@@ -13,6 +17,12 @@ const EXCLUDED_DOMAINS = [
   "instagram.com", "facebook.com", "fb.com", "x.com", "twitter.com", "youtube.com", "youtu.be",
   "tiktok.com", "pinterest.com", "reddit.com", "telegram.org", "telegram.me", "t.me",
 ];
+/** Pages on these sites could not be read in our tests, so a job found there could never be checked. Himalayas has its own search. */
+const UNREADABLE_DOMAINS = ["foundit.in", "apna.co", "aijobs.net", "simplyhired.co.in", "jooble.org", "jobaaj.com", "remoterocketship.com", "adzuna.in", "himalayas.app"];
+/** Systems on which companies publish their own openings. */
+const COMPANY_SYSTEMS = ["greenhouse.io", "lever.co", "ashbyhq.com", "smartrecruiters.com", "workable.com", "recruitee.com"];
+/** Job sites with one page for each job, which can be read. */
+const JOB_SITES = ["wellfound.com", "cutshort.io", "shine.com", "instahyre.com"];
 /** Big sites have many national addresses, such as indeed.co.in, so these match on the name alone. */
 const EXCLUDED_NAMES = /(?:^|\.)(?:linkedin|naukri|indeed|internshala|glassdoor|instagram|facebook|twitter|youtube|tiktok|pinterest|reddit|telegram)\./;
 
@@ -53,10 +63,24 @@ export async function readWebPage(http: Http, { tavilyKey }: WebKeys, url: strin
 }
 
 async function tavilySearch(http: Http, key: string, query: string, signal: AbortSignal): Promise<Found[]> {
-  const body = { query, max_results: MAX_RESULTS, exclude_domains: EXCLUDED_DOMAINS };
-  const { results = [] } = await http.postJson<{ results?: { url: string; title: string; content: string }[] }>(
-    "https://api.tavily.com/search", body, tavilyHeaders(key), signal);
-  return results.map(({ title, url, content }) => ({ title, url, text: content }));
+  const search = async (filter: object): Promise<Found[]> => {
+    // Old postings are often filled already, so only recent pages are asked for.
+    const body = { query, max_results: ASK_FOR, time_range: "month", ...filter };
+    const { results = [] } = await http.postJson<{ results?: { url: string; title: string; content: string }[] }>(
+      "https://api.tavily.com/search", body, tavilyHeaders(key), signal);
+    return results.map(({ title, url, content }) => ({ title, url, text: content }));
+  };
+  // A general search returns mostly lists of jobs, so companies' own pages and job sites are searched separately.
+  const searches = await Promise.allSettled([
+    search({ include_domains: COMPANY_SYSTEMS }),
+    search({ include_domains: JOB_SITES }),
+    search({ exclude_domains: [...EXCLUDED_DOMAINS, ...UNREADABLE_DOMAINS] }),
+  ]);
+  const lists = searches.map((result) => (result.status === "fulfilled" ? result.value : []));
+  const failed = searches.find((result) => result.status === "rejected");
+  if (failed && lists.every((list) => !list.length)) throw failed.reason;
+  // Taken in turn, so that each kind of website gets a place.
+  return Array.from({ length: ASK_FOR }, (_, i) => lists.map((list) => list[i])).flat().filter((item) => item !== undefined);
 }
 
 const tavilyHeaders = (key: string) => ({ Authorization: `Bearer ${key}` });
@@ -68,12 +92,23 @@ async function serperSearch(http: Http, key: string, query: string, signal: Abor
 }
 
 function toJobs(found: Found[], query: string): SourceJob[] {
+  const perSite = new Map<string, number>();
+  const seen = new Set<string>();
   return found
-    .filter((item): item is Found & { title: string; url: string } => Boolean(item.title && httpsUrl(item.url) && !isExcluded(item.url!)))
+    .filter((item): item is Found & { title: string; url: string } => Boolean(item.title && httpsUrl(item.url) && !isExcluded(item.url!) && !isList(item.title, item.url!)))
+    // The page with the application form belongs to the same job.
+    .map((item) => ({ ...item, url: item.url.replace(/\/(?:apply|application)\/?$/, "") }))
+    .filter(({ url }) => {
+      const site = siteOf(url);
+      if (seen.has(url) || (perSite.get(site) ?? 0) >= MAX_PER_SITE) return false;
+      seen.add(url);
+      perSite.set(site, (perSite.get(site) ?? 0) + 1);
+      return true;
+    })
     .slice(0, MAX_RESULTS)
     .map(({ title, url, text = "" }) => ({
-      title: title.trim(),
-      company: companyFromTitle(title, query),
+      title: shortTitle(title),
+      company: companyFromTitle(title, query) || companyFromUrl(url),
       location: "",
       url,
       source: "web",
@@ -84,7 +119,35 @@ function toJobs(found: Found[], query: string): SourceJob[] {
 /** Checked here as well as in the request, because Serper has no such option. */
 function isExcluded(url: string): boolean {
   const host = new URL(url).hostname.toLowerCase();
-  return EXCLUDED_NAMES.test(host) || EXCLUDED_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+  return EXCLUDED_NAMES.test(host) || [...EXCLUDED_DOMAINS, ...UNREADABLE_DOMAINS].some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+
+/** Without the website's own name, such as "Data Analyst - Shine.com". */
+function shortTitle(title: string): string {
+  const short = title
+    .replace(/^Job Application for\s+/i, "")
+    .replace(/\s+[|–—-]\s+(?:Wellfound|Shine\.com|SmartRecruiters|Cutshort|Instahyre|JobLeads(?:\.com)?|Jobs by Workable)\s*$/i, "")
+    .trim();
+  return short || title.trim();
+}
+
+const siteOf = (url: string): string => new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+
+/** Pages such as "1251 Data Analyst Jobs in India", which have no requirements to check. */
+export function isList(title: string, url: string): boolean {
+  const { pathname } = new URL(url);
+  if (/\/(?:search|job-search|jobs-search|blog)(?:\/|$)|-jobs(?:-in-[\w-]+)?\/?$/i.test(pathname)) return true;
+  // On these systems the first part of the path is the company, and a job always has more after it.
+  if (COMPANY_SYSTEMS.some((domain) => siteOf(url).endsWith(domain))) return pathname.split("/").filter(Boolean).length < 2;
+  const main = title.split(/\s[|–—]\s/)[0]!;
+  return /\b(?:jobs|vacancies|openings)\b/i.test(main) && !/\bhiring\b/i.test(main);
+}
+
+/** Such as "Paytm" from jobs.lever.co/paytm/123. */
+function companyFromUrl(url: string): string {
+  if (!/^(?:jobs\.(?:lever\.co|ashbyhq\.com|smartrecruiters\.com)|(?:job-)?boards\.greenhouse\.io|apply\.workable\.com)$/.test(siteOf(url))) return "";
+  const name = (new URL(url).pathname.split("/")[1] ?? "").replace(/(?:%20|[-_])+/g, " ").trim();
+  return name.length > 1 && !/^(?:embed|j)$/i.test(name) ? name[0]!.toUpperCase() + name.slice(1) : "";
 }
 
 const NOT_A_COMPANY = /^(?:a|an|the|we|our|your|you|home|top|best|leading|various|multiple|urgent|urgently|now|who|mnc|mncs|startup|startups|companies|company|jobs?|\d+)\b|\b(?:jobs|companies|startups)$/i;

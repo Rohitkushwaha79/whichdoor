@@ -132,7 +132,7 @@
             <div class="count closed"><dt>closed</dt><dd id="count-closed">0</dd></div>
             <div class="count unsure"><dt>unsure</dt><dd id="count-unsure">0</dd></div>
           </dl>
-          <p id="checked" class="checked"></p>
+          <div class="checked"><p id="checked"></p><button id="more" class="secondary small" type="button" hidden>Check more jobs</button></div>
           <div id="tabs" class="tabs" role="tablist" aria-label="Results">
             <button id="tab-doors" role="tab" type="button" aria-controls="doors" aria-selected="true">Doors</button>
             <button id="tab-steps" role="tab" type="button" aria-controls="steps" aria-selected="false" tabindex="-1">Agent steps</button>
@@ -141,6 +141,7 @@
 
         <div id="doors" class="doors" role="tabpanel" aria-labelledby="tab-doors" tabindex="0">
           <p class="meaning">Open means you appear to meet the stated requirements, not that you'll get the job.</p>
+          <p id="one-site" class="meaning" hidden>This search used only one website, Himalayas. <button id="one-site-fix" class="link" type="button">Add a free Tavily key</button> to search more.</p>
           <section id="answer" class="answer" hidden><h2 id="answer-title"></h2><p id="answer-text"></p></section>
           <div id="door-groups"></div>
         </div>

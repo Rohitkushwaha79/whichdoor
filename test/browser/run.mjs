@@ -415,6 +415,27 @@ try {
     await search("Busy analyst");
     await until(() => /reached its time limit/.test(document.querySelector("#outcome").innerText));
     assert.match(await text("#answer"), /One door is closed so far/);
+
+    assert.match(await text("#checked"), /1 job checked, 3 found/);
+    assert.equal(await visible("#more"), true);
+    assert.match(await text("#one-site"), /only one website, Himalayas/);
+    await click("#one-site-fix");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "tavilyKey");
+    await click("#settings-close");
+    await page.$eval("main", (main) => { main.scrollTop = 0; });
+    await capture("13-more");
+    const before = await page.evaluate(async () => (await chrome.storage.local.get("v1:runs"))["v1:runs"][0].id);
+    await click("#more");
+    await until(() => document.querySelector("#running").checkVisibility());
+    assert.equal(await visible("#more"), false, "not offered during a run");
+    await ended();
+    assert.deepEqual(await page.evaluate(() => [window.lastStart.more, window.lastStart.previous]), [true, before]);
+    assert.match(await text("#checked"), /3 jobs checked/);
+    assert.equal(await page.$$eval(".card", (cards) => cards.length), 3, "the earlier door stays");
+    assert.equal(await visible("#more"), false, "every found job is checked");
+    assert.match(await page.$eval("#past-runs", (select) => select.selectedOptions[0].text), /^More jobs, /);
+    passed("Check more jobs goes on with the found jobs and keeps the earlier doors");
+
     await search("Quantum poet");
     await until(() => /broader role/.test(document.querySelector("#outcome").innerText));
     assert.equal(await visible("#whatif"), false);

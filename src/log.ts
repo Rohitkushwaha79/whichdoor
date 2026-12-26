@@ -16,7 +16,7 @@ export function runToMarkdown(savedRun: Run, { shorten = false }: { shorten?: bo
     `# ${APP_NAME} run log`,
     [
       `- Date: ${run.startedAt}`,
-      `- Kind: ${run.kind === "whatif" ? "what if" : "search"}`,
+      `- Kind: ${{ search: "search", whatif: "what if", more: "check more jobs" }[run.kind]}`,
       `- Model: ${run.model}`,
       `- Model calls: ${run.modelCalls}`,
       `- Tokens: ${run.usage.inputTokens} in, ${run.usage.outputTokens} out`,

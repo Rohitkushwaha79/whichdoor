@@ -147,6 +147,7 @@ function cardFoot(job: Job, extra: HTMLElement | false): HTMLElement {
     open.setAttribute("aria-label", `Open job: ${job.title}, in a new tab`);
   }
   // Himalayas asks for a visible link back wherever its jobs are shown.
-  const credit = job.source === "himalayas" && outsideLink("https://himalayas.app/", "credit", "via Himalayas");
+  // The other websites are named, so it is clear where a job was found.
+  const credit = job.source === "himalayas" ? outsideLink("https://himalayas.app/", "credit", "via Himalayas") : url && el("span", "credit", `via ${new URL(url).hostname.replace(/^www\./, "")}`);
   return el("div", "card-foot", el("p", "facts", facts), (open || credit || extra) && el("div", "card-links", open, extra, credit));
 }

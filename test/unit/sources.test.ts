@@ -15,12 +15,12 @@ const notFound = () => json({ error: "not found" }, 404);
 interface Call { url: string; init: RequestInit }
 
 /** A fetch that answers from a list of address parts. Anything not listed is a 404. */
-function fakeFetch(routes: Record<string, () => Response | Promise<Response>>) {
+function fakeFetch(routes: Record<string, (url: string, init?: RequestInit) => Response | Promise<Response>>) {
   const calls: Call[] = [];
   const fetch = (async (url: string, init: RequestInit) => {
     calls.push({ url, init });
     const match = Object.keys(routes).find((part) => url.includes(part));
-    return match ? routes[match]!() : notFound();
+    return match ? routes[match]!(url, init) : notFound();
   }) as unknown as typeof globalThis.fetch;
   return { fetch, calls };
 }
@@ -203,6 +203,26 @@ test("web: filters sites and sends the key only as a header", async () => {
   assert.deepEqual(jobs.map(({ url, company }) => [url, company]), [["https://acme.com/job", "Acme"], ["https://netflix.com/1", ""]]);
   assert.equal(new Headers(calls[0]!.init.headers).get("authorization"), "Bearer test-key");
   assert.ok(!`${calls[0]!.url}${calls[0]!.init.body}`.includes("test-key"));
+});
+
+test("web: recent pages from three kinds of website, taken in turn, without lists, repeats or unreadable sites", async () => {
+  const page = (url: string, title: string) => ({ url, title, content: "" });
+  const { fetch, calls } = fakeFetch({ "tavily.com/search": (_url: string, init?: RequestInit) => {
+    const { include_domains: sites } = JSON.parse(String(init?.body));
+    if (sites?.includes("lever.co")) return json({ results: [1, 2, 3, 4].map((n) => page(`https://jobs.lever.co/acme-pay/${n}`, `Analyst ${n}`)).concat(page("https://jobs.lever.co/acme-pay/1/apply", "Analyst 1"), page("https://jobs.lever.co/acme-pay", "Acme Pay")) });
+    if (sites) return json({ results: [page("https://wellfound.com/jobs/1", "Data Analyst at Kite | Wellfound")] });
+    return json({ results: [page("https://site.in/x", "1251 Data Analyst Jobs in India | Site"), page("https://site.in/data-analyst-jobs-in-pune", "Data Analyst"), page("https://www.foundit.in/job/1", "Data Analyst"), page("https://kitron.com/jobs/7", "Trainee")] });
+  } });
+  const { jobs } = await createSources({ tavilyKey: "t", fetch }).searchWeb("analyst", never);
+  assert.deepEqual(jobs.map(({ url }) => url), ["https://jobs.lever.co/acme-pay/1", "https://wellfound.com/jobs/1", "https://jobs.lever.co/acme-pay/2", "https://jobs.lever.co/acme-pay/3", "https://kitron.com/jobs/7"]);
+  assert.deepEqual([jobs[0]!.company, jobs[1]!.company, jobs[1]!.title], ["Acme pay", "Kite", "Data Analyst at Kite"]);
+  assert.ok(calls.every(({ init }) => JSON.parse(String(init.body)).time_range === "month"));
+});
+
+test("web: one failed search does not lose the others", async () => {
+  let n = 0;
+  const { fetch } = fakeFetch({ "tavily.com/search": () => (n++ ? tavilyResults() : json({}, 400)) });
+  assert.ok((await createSources({ tavilyKey: "t", fetch }).searchWeb("analyst", never)).jobs.length > 0);
 });
 
 test("web: Serper takes over when Tavily has no key, no allowance or fails", async () => {

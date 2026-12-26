@@ -200,11 +200,11 @@ describe("searching", () => {
     assert.equal(calls.length, 1);
   });
 
-  test("search_web returns 8 rows with website and snippet, but no links", async () => {
-    const jobs = Array.from({ length: 10 }, () => web({ company: "", snippet: `See https://x.example/a now. ${"word ".repeat(100)}` }));
+  test("search_web returns at most 10 rows with website and snippet, but no links", async () => {
+    const jobs = Array.from({ length: 12 }, () => web({ company: "", snippet: `See https://x.example/a now. ${"word ".repeat(100)}` }));
     const { run } = setup({ searchWeb: async () => ({ provider: "tavily", jobs }) });
     const result = data(await run("search_web", { query: "data analyst Pune" }));
-    assert.equal(result.jobs.length, 8);
+    assert.equal(result.jobs.length, 10);
     assert.equal(result.jobs[0].website, "naukri.com");
     assert.match(result.jobs[0].snippet, /^See now\. word/);
     assert.ok(result.jobs[0].snippet.length <= 240);
@@ -438,7 +438,7 @@ describe("read_job", () => {
     data(await run("check_door", judge("J1", yes({ type: "other", needs: "middle", quote: "middle-only requirement" }))));
   });
 
-  test("points once to unread jobs in the city the user prefers", async () => {
+  test("points once to unread web results, first of all in the city the user prefers", async () => {
     const start = (place: string) => {
       const kit = setup({}, { profile: { place } });
       kit.registry.add(job(), "unconfirmed");
@@ -446,9 +446,11 @@ describe("read_job", () => {
       return kit;
     };
     const { run } = start("Pune");
-    assert.match(error(await run("read_job", { job_id: "J1" }), "nearby_first").hint, /J2/);
+    const first = error(await run("read_job", { job_id: "J1" }), "web_results_first");
+    assert.match(first.message, /prefers Pune/);
+    assert.match(first.hint, /J2/);
     data(await run("read_job", { job_id: "J1" }));
-    data(await start("remote").run("read_job", { job_id: "J1" }));
+    assert.match(error(await start("remote").run("read_job", { job_id: "J1" }), "web_results_first").message, /one website/);
     data(await start("Pune").run("read_job", { job_id: "J2" }));
   });
 
@@ -671,6 +673,22 @@ describe("check_door", () => {
     for (const line of lines.slice(0, 2)) assert.match(error(await attempt(line), "not_enough_years").message, /has 1 years?/);
     for (const line of lines.slice(2)) assert.ok(!JSON.stringify(await attempt(line)).includes("not_enough_years"), line);
     assert.ok(!JSON.stringify(await attempt(lines[0]!, 4)).includes("not_enough_years"));
+  });
+
+  test("a missing requirement never closes a door", async () => {
+    const { run } = await withReadJob();
+    const nothing = no({ type: "other", needs: "No requirements listed", quote: "STRONG SQL skills are required" });
+    assert.match(error(await run("check_door", judge("J1", nothing)), "no_requirements").hint, /unclear/);
+    assert.equal(data(await run("check_door", { ...judge("J1", nothing), unclear: "It states no requirements." })).recorded, "unsure");
+    assert.deepEqual(data(await run("check_door", judge("J1", no({ type: "experience", needs: "No experience required", quote: "STRONG SQL skills are required" })))).blocked_by, ["No experience required"], "only empty statements are dropped");
+  });
+
+  test("a line with only an upper limit accepts a fresher", async () => {
+    for (const line of ["Candidates are expected to have Up to 1 year of experience for this role.", "Maximum of two years of experience", "Freshers or less than 1 yr"]) {
+      const { run } = await withReadJob({ years: 0 }, `${FILLER}\nRequirements:\n- Good Python skills\n- ${line}`);
+      const result = await run("check_door", judge("J1", yes(PYTHON), yes({ type: "experience", needs: "0-1 year experience", quote: line })));
+      assert.equal(data(result).recorded, "open", line);
+    }
   });
 
   test("skills left out of a quoted line are asked about once before a door opens", async () => {

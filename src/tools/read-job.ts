@@ -30,6 +30,7 @@ export const readJob: Tool = {
     const job = registry.get(requested);
     if (!job) return unknownJob(requested, registry);
 
+    if (job.source === "web") state.shownWeb = true;
     if (hasRead(job, state)) return posting(job, `You already opened ${job.id}. This is the same text.`);
     // Reading a job again after its text changed is always allowed.
     const isNew = !state.opened.has(job.id) && !state.read.has(job.id);
@@ -37,10 +38,12 @@ export const readJob: Tool = {
       return fail("read_limit", `You have opened ${LIMITS.maxReads} postings, which is the limit for one run.`, "Finish with check_door for the jobs you have read, then count_doors, then write your summary.");
     }
 
-    const nearby = unreadNearby(job, context);
-    if (nearby.length) {
-      state.shownNearby = true;
-      return fail("nearby_first", `The user prefers ${context.profile.place}, and none of the jobs found there has been read yet.`, `Read at least 3 of these first, skipping articles and lists of jobs: ${nearby.join(", ")}. Then go on with remote jobs such as ${job.id}.`);
+    const fromWeb = unreadFromWeb(job, context);
+    if (fromWeb.length) {
+      state.shownWeb = true;
+      const { place } = context.profile;
+      const why = place && !isRemote(place) ? `The user prefers ${place}, and none of the jobs found there has been read yet.` : "All the jobs so far come from one website, and none of the web search results has been read yet.";
+      return fail("web_results_first", why, `Read at least 3 of these first, skipping articles and lists of jobs: ${fromWeb.join(", ")}. Then go on with jobs such as ${job.id}.`);
     }
 
     // Counted before the wait so that calls made at the same time cannot pass the limit together.
@@ -126,9 +129,9 @@ function cutMiddle(text: string, max: number): { text: string; leftOut: number }
   return { text: `${head}\n\n[... ${leftOut} characters left out here ...]\n\n${tail}`, leftOut };
 }
 
-/** Small models go for the tidy remote results and forget the city the user asked for, so they are told once. */
-function unreadNearby(job: Job, { registry, state, profile }: ToolContext): string[] {
-  if (state.shownNearby || job.source === "web" || !profile.place || isRemote(profile.place)) return [];
+/** Small models go for the tidy results of search_jobs and forget the other websites, so they are told once. */
+function unreadFromWeb(job: Job, { registry, state }: ToolContext): string[] {
+  if (state.shownWeb || job.source !== "himalayas") return [];
   const found = registry.jobs().filter(({ source }) => source === "web").map(({ id }) => id);
   return found.some((id) => state.opened.has(id)) ? [] : found;
 }

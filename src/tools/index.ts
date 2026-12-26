@@ -3,7 +3,7 @@ import type { JobRegistry } from "../jobs/registry.ts";
 import { SourceError } from "../types.ts";
 import type { JobSources, Profile, Toolbox, ToolResult } from "../types.ts";
 import { checkDoor } from "./check-door.ts";
-import { countDoors } from "./count-doors.ts";
+import { countDoors, notJudged } from "./count-doors.ts";
 import { findCompanyJobs } from "./find-company-jobs.ts";
 import { readJob } from "./read-job.ts";
 import { searchJobs } from "./search-jobs.ts";
@@ -34,8 +34,8 @@ export interface RunState {
   questionRounds: Map<string, number>;
   /** Jobs whose skipped lines were already pointed out once by check_door. */
   shownLines: Set<string>;
-  /** Whether read_job has already pointed to the jobs in the city the user prefers. */
-  shownNearby: boolean;
+  /** Whether read_job has already pointed to unread web search results. */
+  shownWeb: boolean;
 }
 
 export interface Tool {
@@ -68,7 +68,8 @@ export function createToolbox({ sources, registry, profile }: { sources: JobSour
     questioned: new Set(),
     questionRounds: new Map(),
     shownLines: new Set(),
-    shownNearby: false,
+    // A run that goes on from an earlier one has been told already.
+    shownWeb: registry.doors().length > 0,
   };
 
   return {
@@ -93,6 +94,11 @@ export function createToolbox({ sources, registry, profile }: { sources: JobSour
       const canChange = tool.dependsOnState || (!result.ok && WORTH_RETRYING.has(result.error.code));
       if (!canChange) saved.set(key, result);
       return result;
+    },
+
+    unfinished() {
+      const waiting = notJudged(registry, state).filter((id) => state.opened.has(id));
+      return waiting.length ? `You read ${waiting.join(", ")} but recorded no verdict. Call check_door for each of them, then count_doors, and then write the final summary again.` : undefined;
     },
   };
 }

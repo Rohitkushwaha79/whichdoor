@@ -7,6 +7,7 @@ import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { startRun } from "../src/agent/start.ts";
 import { runToMarkdown } from "../src/log.ts";
+import { canCheckMore } from "../src/panel/format.ts";
 import type { AgentEvent, Job, ModelId, Profile, Run, Settings, ToolResult } from "../src/types.ts";
 
 const HELP = `Usage: node --env-file=PATH scripts/agent.ts [options]
@@ -19,9 +20,11 @@ const HELP = `Usage: node --env-file=PATH scripts/agent.ts [options]
   --place TEXT          Such as "Pune" or "remote"
   --education TEXT      Such as "Bachelor's degree"
   --paste FILE          Check a job saved in a text file. Can be repeated.
+  --more                Then check more of the jobs that were found, like the button in the panel
   --what-if TEXT        Ask after the search, such as "learn SQL"
   --model ID            Default gemini-3.5-flash-lite
   --log FILE            Save the full log
+  --more-log FILE       Save the log of --more here (default: next to --log)
   --what-if-log FILE    Save the "what if" log here (default: next to --log)
   --shorten             Shorten long postings in the log. Use it for logs you publish.
 
@@ -38,6 +41,8 @@ function readOptions() {
       place: { type: "string" },
       education: { type: "string" },
       paste: { type: "string", multiple: true, default: [] },
+      more: { type: "boolean", default: false },
+      "more-log": { type: "string" },
       "what-if": { type: "string" },
       model: { type: "string", default: "gemini-3.5-flash-lite" },
       log: { type: "string" },
@@ -73,6 +78,7 @@ function readOptions() {
   };
   return {
     profile, settings, pasted: values.paste, question: values["what-if"],
+    more: values.more, moreLog: values["more-log"] ?? values.log?.replace(/(\.md)?$/i, "-more.md"),
     log: values.log, whatIfLog: values["what-if-log"] ?? values.log?.replace(/(\.md)?$/i, "-what-if.md"), shorten: values.shorten,
   };
 }
@@ -144,10 +150,20 @@ async function main(): Promise<void> {
     stop.abort();
   });
 
-  const search = await startRun({ profile, settings, pasted, signal: stop.signal, onEvent: printEvent });
+  let search = await startRun({ profile, settings, pasted, signal: stop.signal, onEvent: printEvent });
   printRun(search);
   await saveLog(search, options.log, shorten);
   if (search.endedBy === "error") process.exitCode = 1;
+
+  if (options.more && !stop.signal.aborted && search.endedBy !== "error") {
+    if (canCheckMore(search)) {
+      console.log("\n========================================\nCheck more jobs");
+      search = await startRun({ profile, settings, signal: stop.signal, onEvent: printEvent, more: { previous: search } });
+      printRun(search);
+      await saveLog(search, options.moreLog, shorten);
+      if (search.endedBy === "error") process.exitCode = 1;
+    } else console.log("\nThere are no more found jobs to check.");
+  }
 
   if (question && !stop.signal.aborted && search.endedBy !== "error") {
     console.log(`\n========================================\nWhat if: ${question}`);

@@ -36,6 +36,7 @@ export async function runAgent({ instructions, goal, toolbox, models, limits, si
   const stopOrTimeUp = AbortSignal.any([signal, timeUp]);
   let modelCalls = 0;
   let previousReplyWasEmpty = false;
+  let reminded = false;
 
   try {
     for (let turn = 1; turn <= limits.maxTurns; turn++) {
@@ -62,6 +63,13 @@ export async function runAgent({ instructions, goal, toolbox, models, limits, si
       // 3. No tool calls means that the reply is the final answer.
       if (mustFinish) return end("limit", limitProblem(), reply.text);
       if (reply.toolCalls.length === 0) {
+        // Small models sometimes finish too early. They are reminded once, if there is room to act on it.
+        const left = !reminded && turn <= limits.maxTurns - 3 ? toolbox.unfinished?.() : undefined;
+        if (reply.text && left) {
+          reminded = true;
+          messages.push({ role: "user", text: left });
+          continue;
+        }
         if (reply.text) return end("finished", undefined, reply.text);
         if (previousReplyWasEmpty) return end("error", "The AI gave an empty answer twice. Your results so far are saved.");
         previousReplyWasEmpty = true;

@@ -24,7 +24,7 @@ npm run build
 3. Create a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 4. Click the WhichDoor icon, paste the key, choose your resume or type your skills, and click **Find my doors**.
 
-Optional: add a free [Tavily](https://app.tavily.com) or [Serper](https://serper.dev) key in Settings to search the wider web too.
+**Recommended:** also add a free [Tavily](https://app.tavily.com) key in Settings. Without it, jobs come from one website, Himalayas. With it, WhichDoor also searches company hiring pages, job sites such as Wellfound and Shine, and the wider web.
 
 ## How the agent works
 
@@ -72,12 +72,14 @@ sequenceDiagram
 
 You see each step live: the reason the AI gives, the tool, its input, the result and any error. A run stops when the agent is done, when you press **Stop**, or when it reaches a limit (14 model calls, 12 postings or 4 minutes).
 
+A run finds more jobs than it checks. **Check more jobs** starts a new run with the ones that are left, and keeps the doors you already have.
+
 ### The six tools
 
 | Tool | What it does |
 |---|---|
 | `search_jobs` | Searches live remote jobs by role or skill |
-| `search_web` | Searches the wider web. Offered only when you add a Tavily or Serper key |
+| `search_web` | Searches company hiring pages, job sites and the wider web. Leaves out lists of jobs and, with Tavily, pages older than a month. Offered only when you add a Tavily or Serper key |
 | `find_company_jobs` | Finds jobs on a company's own board, or checks whether a repost is listed there |
 | `read_job` | Opens the full text of one posting |
 | `check_door` | Records open, closed or unsure, and **rejects any quote that is not in the posting** |
@@ -147,7 +149,8 @@ Measured on 25 December 2026 with Gemini 3.5 Flash-Lite on 33 labelled postings:
 
 - "Open" means you appear to meet the stated requirements. It does not mean you will get the job.
 - A checked quote is truly in the posting, but the AI can still misunderstand it. Read the line yourself.
-- WhichDoor searches remote jobs and public company boards. It does not cover every job site.
+- WhichDoor does not cover every job site, and some pages it finds cannot be read.
+- Each web search uses 3 credits of your Tavily allowance.
 - It does not read LinkedIn, Naukri, Indeed or Internshala. You can paste those jobs in.
 - Gemini's free tier has limits. When you reach one, your results so far are kept.
 - The run stops if you close the side panel.
@@ -178,7 +181,7 @@ npm run check:secrets  # looks for keys in the code and the build
 Run the agent from the command line. Copy `.env.example` to `.env` and add your key first.
 
 ```bash
-node --env-file=.env scripts/agent.ts --role "data analyst" --skills "Python, Excel" --what-if "learn SQL"
+node --env-file=.env scripts/agent.ts --role "data analyst" --skills "Python, Excel" --more --what-if "learn SQL"
 ```
 
 Measure accuracy. This uses your free Gemini allowance, and continues where it stopped if you reach the limit.

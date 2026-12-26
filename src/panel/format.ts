@@ -1,4 +1,6 @@
 // Turns data into the words shown in the panel. Pure functions only, so they are easy to test.
+import { unopenedJobs } from "../jobs/unopened.ts";
+import { hasSkills } from "../tools/count-doors.ts";
 import type { BlockerType, Door, Job, Profile, Run, Step, Trust, Verdict } from "../types.ts";
 
 export const TRUST_TEXT: Record<Trust, string> = {
@@ -195,6 +197,19 @@ function newlyOpened(step: Step): string[] | null {
   if (step.tool !== "count_doors" || !step.result.ok) return null;
   const { newly_opened: opened } = fieldsOf(fieldsOf(step.result.data).what_if);
   return Array.isArray(opened) ? opened.map((job) => String(fieldsOf(job).id)) : null;
+}
+
+/** True when every job came from Himalayas because no web search was available. */
+export function usedOneSite({ kind, jobs, tools }: Pick<Run, "kind" | "jobs" | "tools">): boolean {
+  return kind !== "whatif" && jobs.length > 0 && jobs.every((job) => job.source === "himalayas") && !tools.some((tool) => tool.name === "search_web");
+}
+
+/** Whether a new run can go on from this one. */
+export function canCheckMore(run: Pick<Run, "jobs" | "doors" | "steps" | "kind" | "profile">): boolean {
+  if (!run.doors.length || !unopenedJobs(run).length) return false;
+  // After "I know this", old doors were judged without the new skill. A new search is the honest next step.
+  const outdated = run.kind === "whatif" && run.doors.some(({ blockers }) => blockers.some(({ type, needs }) => type === "skill" && hasSkills(needs, run.profile.skills)));
+  return !outdated;
 }
 
 /** What a "what if" run found. The answer comes from the tool's result, never from the AI's wording. */

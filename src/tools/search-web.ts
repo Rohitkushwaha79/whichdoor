@@ -3,7 +3,7 @@ import type { Tool } from "./index.ts";
 import { isRemote, jobRow, shorten, uniqueById, withoutLinks } from "./search-jobs.ts";
 import { fail, WHY } from "./validate.ts";
 
-const MAX_RESULTS = 8;
+const MAX_RESULTS = 10;
 const SNIPPET_CHARS = 240;
 
 export const searchWeb: Tool = {
@@ -28,11 +28,13 @@ export const searchWeb: Tool = {
       return fail("no_results", `The web search found no job postings for '${query}'.`, "Use fewer words, such as a common title and a city, or use search_jobs.");
     }
     const jobs = uniqueById(found.jobs.slice(0, MAX_RESULTS).map((job) => registry.add(job, "unconfirmed")));
-    const near = profile.place && !isRemote(profile.place) ? ` The user prefers ${profile.place}, so read at least 3 of these now, before any remote job.` : "";
+    const near = profile.place && !isRemote(profile.place)
+      ? `The user prefers ${profile.place}, so read at least 3 of these now, before any remote job.`
+      : "Read at least 3 of these too, so that the jobs do not all come from one website.";
     return {
       ok: true,
       data: { shown: jobs.length, jobs: jobs.map(webRow) },
-      note: `Some results are articles or lists of jobs: skip those.${near} If the company is known, also call find_company_jobs with confirm_job_id.`,
+      note: `Some results are articles or lists of jobs: skip those. ${near} If the company is known, also call find_company_jobs with confirm_job_id.`,
     };
   },
 };

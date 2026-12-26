@@ -5,7 +5,7 @@ import { clearAll, loadProfile, loadRuns, loadSettings, saveProfile, saveRun, sa
 import { ModelError, type AgentEvent, type Door, type EndedBy, type Job, type Profile, type Run, type Settings } from "../types.ts";
 import { announce, byId } from "./dom.ts";
 import { drawDoor, forgetDoors, renderDoors } from "./door-view.ts";
-import { clock, count, countsText, duration, logFileName, missingSkills, plainText, profileText, whatIfQuestion, whatIfResult } from "./format.ts";
+import { canCheckMore, clock, count, countsText, duration, logFileName, missingSkills, plainText, profileText, usedOneSite, whatIfQuestion, whatIfResult } from "./format.ts";
 import { ProfileForm } from "./profile-form.ts";
 import { ResumeBox } from "./resume-box.ts";
 import { buildSettingsForm, fillSettings, missingKey, modelName, readSettings } from "./settings-view.ts";
@@ -35,6 +35,8 @@ function show(screen: "setup" | "home" | "settings"): void {
   byId("running").hidden = !live;
   // A "what if" needs doors to recount.
   byId("whatif").hidden = live !== null || !shown?.doors.length || screen !== "home";
+  byId("one-site").hidden = live !== null || !shown || !usedOneSite(shown) || Boolean(settings.tavilyKey || settings.serperKey);
+  byId("more").hidden = live !== null || !shown || !canCheckMore(shown);
   byId("dock").hidden = byId("running").hidden && byId("whatif").hidden;
 }
 
@@ -169,6 +171,12 @@ async function askWhatIf(): Promise<void> {
   await start({ profile: shown.profile, whatIf: { question, previous: shown } });
 }
 
+/** Goes on with the jobs that were found but not checked, and keeps the doors that are already there. */
+async function checkMore(): Promise<void> {
+  if (live || !shown) return;
+  await start({ profile: shown.profile, more: { previous: shown } });
+}
+
 /** "I know this" on an almost open door: adds the skills to the profile, then recounts with them. */
 async function learnFrom(jobId: string): Promise<void> {
   const door = shown?.doors.find((candidate) => candidate.jobId === jobId);
@@ -182,14 +190,14 @@ async function learnFrom(jobId: string): Promise<void> {
   if (run?.endedBy === "finished") showOutcome("note", `${names} ${skills.length === 1 ? "is" : "are"} now in your profile. Search again to check every job with ${skills.length === 1 ? "it" : "them"}.`, "Change my search");
 }
 
-async function start(options: Pick<StartOptions, "profile" | "pasted" | "whatIf">): Promise<Run | null> {
+async function start(options: Pick<StartOptions, "profile" | "pasted" | "whatIf" | "more">): Promise<Run | null> {
   const missing = missingKey(settings);
   if (missing) {
     openSettings(`Add your ${missing} to start a search.`);
     return null;
   }
 
-  const previous = options.whatIf?.previous;
+  const previous = (options.whatIf ?? options.more)?.previous;
   const current: LiveRun = { controller: new AbortController(), startedAt: Date.now(), jobs: previous?.jobs ?? [], doors: previous?.doors ?? [], choseTab: false };
   live = current;
   if (!previous) forgetDoors();
@@ -233,7 +241,7 @@ async function start(options: Pick<StartOptions, "profile" | "pasted" | "whatIf"
     runs = [run, ...runs.filter((other) => other.id !== run.id)].slice(0, 20);
     showRun(run, saved ? "" : "There was no room to save this run in the browser. Save the log if you want to keep it.");
   } else {
-    // A "what if" that fails must not take the results it was asked about off the screen.
+    // A follow-up that fails must not take the results it was asked about off the screen.
     if (previous) showRun(previous);
     else {
       shown = null;
@@ -367,7 +375,7 @@ function showPastRuns(): void {
   byId("past").hidden = runs.length < 2;
   byId("past-runs").replaceChildren(...runs.map((run) => {
     const when = new Date(run.startedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-    const what = run.kind === "whatif" ? "What if" : run.profile.role;
+    const what = { search: run.profile.role, whatif: "What if", more: "More jobs" }[run.kind];
     return new Option(`${what}, ${when}, ${count(run.steps.length, "step")} in ${duration(run.ms)}`, run.id, false, run.id === shown?.id);
   }));
 }
@@ -530,6 +538,11 @@ async function open(): Promise<void> {
   onSubmit("setup-form", saveSetupKey);
   onSubmit("settings-form", saveSettingsForm);
   onSubmit("whatif", askWhatIf);
+  onClick("more", checkMore);
+  onClick("one-site-fix", () => {
+    openSettings();
+    byId("tavilyKey").focus();
+  });
   onClick("setup-other", () => openSettings());
   onClick("settings-open", () => openSettings());
   onClick("settings-close", closeSettings);

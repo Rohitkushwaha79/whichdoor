@@ -108,9 +108,9 @@ export class JobRegistry {
     return door && twin.text;
   }
 
-  /** Small models write "j4", "J4 " or just "4". */
+  /** Small models write "j4", "J4 ", "J4." or just "4". */
   #resolve(id: string): string {
-    const tidy = id.replace(/\s+/g, "").toUpperCase().replace(/^(?=\d+$)/, "J");
+    const tidy = id.replace(/\s+|[.,;:]+$/g, "").toUpperCase().replace(/^(?=\d+$)/, "J");
     return this.#mergedInto.get(tidy) ?? tidy;
   }
 }

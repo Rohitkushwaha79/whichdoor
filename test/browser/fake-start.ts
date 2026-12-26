@@ -65,6 +65,7 @@ const WHAT_IF: Action[] = [{ why: "Recount the closed doors as if you knew SQL."
 const SCRIPTS: Record<string, { actions: Action[]; ended: EndedBy; problem?: string; summary: string }> = {
   normal: { actions: NORMAL, ended: "finished", summary: "**Two doors are open today.** Blue Mart and Harbour Foods both take freshers.\n\nExperience blocks you more often than skills. SQL is the skill that comes up most." },
   whatif: { actions: WHAT_IF, ended: "finished", summary: "Learning SQL would open one more door, at Kite & Co. Acme Pay would still need three years of experience." },
+  more: { actions: [read("J3", "This one is junior and remote."), check("J3"), check("J7")], ended: "finished", summary: "Two more doors were checked, and both are closed." },
   "Night watch analyst": { actions: NORMAL.slice(0, 5), ended: "error", problem: "You've reached Gemini's free limit. Your results so far are saved.", summary: "" },
   "Busy analyst": { actions: NORMAL.slice(0, 3), ended: "limit", problem: "The agent reached its time limit.", summary: "One door is closed so far." },
   "Quantum poet": { actions: NORMAL.slice(3, 4), ended: "finished", summary: "" },
@@ -76,16 +77,17 @@ const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve) =
   signal.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
 });
 
-export async function startRun({ profile, settings, signal, onEvent, pasted = [], whatIf }: StartOptions): Promise<Run> {
+export async function startRun({ profile, settings, signal, onEvent, pasted = [], whatIf, more }: StartOptions): Promise<Run> {
   const page = globalThis as unknown as { fakeDelay?: number; lastStart?: unknown; starts?: number };
   page.starts = (page.starts ?? 0) + 1;
-  page.lastStart = { profile, pasted, question: whatIf?.question, previous: whatIf?.previous.id };
+  const previous = (whatIf ?? more)?.previous;
+  page.lastStart = { profile, pasted, question: whatIf?.question, previous: previous?.id, more: Boolean(more) };
   if (settings.geminiKey === "wrong-key") throw new ModelError("key", "Gemini didn't accept this key. Check it in Settings.");
   const delay = page.fakeDelay ?? 20;
-  const script = whatIf ? SCRIPTS.whatif! : SCRIPTS[profile.role] ?? SCRIPTS.normal!;
+  const script = whatIf ? SCRIPTS.whatif! : more ? SCRIPTS.more! : SCRIPTS[profile.role] ?? SCRIPTS.normal!;
   const started = Date.now();
-  const jobs: Job[] = [...(whatIf?.previous.jobs ?? [])];
-  const doors: Door[] = [...(whatIf?.previous.doors ?? [])];
+  const jobs: Job[] = [...(previous?.jobs ?? [])];
+  const doors: Door[] = [...(previous?.doors ?? [])];
   const steps: Step[] = [];
   const send = (event: AgentEvent) => onEvent(structuredClone(event));
 
@@ -111,7 +113,7 @@ export async function startRun({ profile, settings, signal, onEvent, pasted = []
   return {
     messages: [], steps, summary: signal.aborted ? "" : script.summary, endedBy: signal.aborted ? "stopped" : script.ended, problem: script.problem,
     model: "gemini-3.5-flash-lite", modelCalls: steps.length + 1, usage: { inputTokens: 1000, outputTokens: 200 },
-    id: crypto.randomUUID(), kind: whatIf ? "whatif" : "search", startedAt: new Date(started).toISOString(), ms: Date.now() - started,
+    id: crypto.randomUUID(), kind: whatIf ? "whatif" : more ? "more" : "search", startedAt: new Date(started).toISOString(), ms: Date.now() - started,
     profile, goal: "Test goal", instructions: "Test instructions", tools: [], jobs, doors,
   };
 }

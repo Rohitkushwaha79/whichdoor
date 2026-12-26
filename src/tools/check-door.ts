@@ -61,7 +61,8 @@ export const checkDoor: Tool = {
   dependsOnState: true,
 
   run(input, context) {
-    const { why, job_id, requirements = [], unclear } = input as unknown as Input;
+    const { why, job_id, requirements: given = [], unclear } = input as unknown as Input;
+    const requirements = given.filter(({ needs, met }) => met || !SAYS_NOTHING.test(needs));
     const { registry, state, profile } = context;
 
     const job = registry.get(job_id);
@@ -161,7 +162,10 @@ function mostTelling(met: Blocker[]): Blocker | undefined {
 
 // ---------- Judgements that disagree with the profile ----------
 
-const STARTS_AT_ZERO = /(?:^|[^\d.])0\s*(?:[-–—]|to)\s*\d+\s*\+?\s*(?:years?|yrs?)\b/i;
+/** A missing requirement is no reason to close a door, but small models list "No requirements listed" as an unmet one. */
+const SAYS_NOTHING = /^(?:(?:no|none|not)\b.*\b(?:requirements?|qualifications?|criteria)\b|(?:none|n\/a|not (?:stated|listed|specified|mentioned|given))\.?$)/i;
+
+const STARTS_AT_ZERO = /(?:(?:^|[^\d.])0\s*(?:[-–—]|to)|\b(?:up\s?to|less than|under|no more than|not more than|max(?:imum)?(?: of)?))\s*\d+\s*\+?\s*(?:years?|yrs?)\b/i;
 
 const HIGHER_DEGREE = /\b(?:mba|master['’]?s|m\.?\s?tech|m\.?sc|post[- ]?graduat\w*|ph\.?d|doctorate)\b/i;
 /** The line also accepts a first degree, or only prefers the higher one. */
@@ -241,6 +245,7 @@ const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "sev
 function yearsInLine(line: string): number | undefined {
   if (/prefer|ideal|a plus|bonus|nice to have|desirable/i.test(line)) return undefined;
   const digits = line.replace(/\b[a-z]+\b/gi, (word) => { const n = NUMBER_WORDS.indexOf(word.toLowerCase()); return n < 0 ? word : String(n); });
+  if (STARTS_AT_ZERO.test(digits)) return 0;
   const found = [...digits.matchAll(/(\d+(?:\.\d+)?)\s*(?:\+|(?:[-–—]|to)\s*\d+(?:\.\d+)?\s*\+?|or more|plus)?\s*(?:years?|yrs?)\b/gi)].map(([, years]) => Number(years));
   return found.length ? Math.min(...found) : undefined;
 }

@@ -183,3 +183,14 @@ function without(value: ModelReply, key: "usage"): Partial<ModelReply> {
   const { [key]: _, ...rest } = value;
   return rest;
 }
+
+test("the agent is reminded once when it finishes with work left, but not near its limit", async () => {
+  const box = { ...toolbox(), unfinished: () => "Judge J2." };
+  const model = scripted("a", [reply("Done"), reply("", call("1", "look")), reply("Really done")]);
+  const { outcome } = await start([model], { toolbox: box });
+  assert.deepEqual([outcome.endedBy, outcome.summary, outcome.modelCalls], ["finished", "Really done", 3]);
+  assert.deepEqual(model.requests[1]!.history.at(-1), { role: "user", text: "Judge J2." });
+
+  const late = await start([scripted("a", [reply("Done")])], { toolbox: box, limits: { maxTurns: 3, runMs: 60_000 } });
+  assert.deepEqual([late.outcome.endedBy, late.outcome.summary], ["finished", "Done"]);
+});

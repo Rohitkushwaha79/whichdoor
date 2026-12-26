@@ -92,6 +92,8 @@ export interface Toolbox {
   definitions: ToolDefinition[];
   /** Validates, runs and never throws, except when `signal` is aborted. */
   run(name: string, input: unknown, signal: AbortSignal): Promise<ToolResult>;
+  /** What the AI still has to do before it may finish. Undefined when nothing is left. */
+  unfinished?(): string | undefined;
 }
 
 // ---------- Models (src/models/*) ----------
@@ -148,7 +150,8 @@ export interface Outcome {
 
 export interface Run extends Outcome {
   id: string;
-  kind: "search" | "whatif";
+  /** "more" continues an earlier run with the jobs it found but did not check. */
+  kind: "search" | "whatif" | "more";
   startedAt: string;
   ms: number;
   profile: Profile;
