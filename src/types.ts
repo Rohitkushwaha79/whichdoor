@@ -1,6 +1,15 @@
 // The shared contract. Every part of the app depends on this file and on nothing else's internals.
 
 // ---------- Jobs ----------
+export type JobType = "full-time" | "part-time" | "contract" | "internship";
+/** What the user wants to see. Applied by code, never by the AI. A missing one means "any". */
+export interface Filters {
+  posted?: "day" | "week" | "month";
+  workplace?: "remote" | "office";
+  type?: JobType;
+  level?: "entry" | "mid" | "senior";
+}
+
 export interface Profile {
   skills: string[];
   years: number;
@@ -12,6 +21,7 @@ export interface Profile {
   education?: string;
   /** Such as "English, Hindi". */
   languages?: string;
+  filters?: Filters;
 }
 
 export type JobSource = "himalayas" | "greenhouse" | "lever" | "ashby" | "smartrecruiters" | "web" | "pasted";
@@ -29,6 +39,8 @@ export interface SourceJob {
   date?: { value: string; kind: "posted" | "updated" };
   /** Only when the source states it. */
   pay?: string;
+  /** Only when the source states it. */
+  type?: JobType;
   /** Short extract, shown to the AI in search results. */
   snippet?: string;
   /** Full original plain text, when the source already returned it. */
@@ -62,10 +74,11 @@ export interface Board {
 export interface JobSources {
   /** False when no Tavily or Serper key is set. search_web is then not offered to the AI. */
   readonly canSearchWeb: boolean;
-  searchRemote(q: { query: string; country: string; level: string }, signal: AbortSignal): Promise<{ total: number; jobs: SourceJob[] }>;
+  searchRemote(q: { query: string; country: string; level: string; type?: JobType; posted?: Filters["posted"] }, signal: AbortSignal): Promise<{ total: number; jobs: SourceJob[] }>;
   /** Tries every job board system. Null when the company has no public board on any of them. */
   findBoard(company: string, signal: AbortSignal): Promise<Board | null>;
-  searchWeb(query: string, signal: AbortSignal): Promise<{ provider: "tavily" | "serper"; jobs: SourceJob[] }>;
+  /** Without `posted`, pages from the last month are searched, because older jobs are often filled. */
+  searchWeb(query: string, signal: AbortSignal, posted?: Filters["posted"]): Promise<{ provider: "tavily" | "serper"; jobs: SourceJob[] }>;
   /** Full plain text of a posting. */
   readText(job: SourceJob, signal: AbortSignal): Promise<string>;
   /** Whether a job is in the country or open to people there. */

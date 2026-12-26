@@ -154,6 +154,13 @@ function remember(next: Profile): void {
 async function search(entered: Profile): Promise<void> {
   if (live) return;
   remember(entered);
+  const hasPasted = form.pasted.length > 0;
+  // Without a web search, only a named company's own board can list office jobs.
+  if (entered.filters?.workplace === "office" && !settings.tavilyKey && !settings.serperKey && !hasPasted && !/\bat\s+\S/i.test(entered.role)) {
+    openSettings("On-site jobs come from the web search, which needs a free Tavily key. Add one here, or choose another workplace.");
+    byId("tavilyKey").focus();
+    return;
+  }
   resume.reset();
   form.markUsed();
   const pasted = [...form.pasted];
@@ -353,7 +360,8 @@ function ending(run: Run): { text: string; action?: string } {
   };
   if (/\bsettings\b/i.test(problem)) return { text: messages[run.endedBy], action: "Open settings" };
   if (run.doors.length === 0 && run.endedBy === "finished") {
-    return { text: "No matching jobs this time. Try a broader role, such as “analyst”, or another location.", action: "Change my search" };
+    const tip = run.profile.filters ? "Remove a filter, or try a broader role, such as “analyst”." : "Try a broader role, such as “analyst”, or another location.";
+    return { text: `No matching jobs this time. ${tip}`, action: "Change my search" };
   }
   return { text: messages[run.endedBy] };
 }

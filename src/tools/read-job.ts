@@ -1,8 +1,9 @@
 import { LIMITS } from "../config.ts";
+import { filterMismatch, preferredCity } from "../jobs/filters.ts";
 import type { JobRegistry } from "../jobs/registry.ts";
 import type { Job, ToolResult } from "../types.ts";
 import type { RunState, Tool, ToolContext } from "./index.ts";
-import { dateText, isRemote } from "./search-jobs.ts";
+import { dateText } from "./search-jobs.ts";
 import { fail, WHY } from "./validate.ts";
 
 /** A page with less text than this is a login wall, an error page or a page that needs JavaScript. */
@@ -41,8 +42,8 @@ export const readJob: Tool = {
     const fromWeb = unreadFromWeb(job, context);
     if (fromWeb.length) {
       state.shownWeb = true;
-      const { place } = context.profile;
-      const why = place && !isRemote(place) ? `The user prefers ${place}, and none of the jobs found there has been read yet.` : "All the jobs so far come from one website, and none of the web search results has been read yet.";
+      const city = preferredCity(context.profile);
+      const why = city ? `The user prefers ${city}, and none of the jobs found there has been read yet.` : "All the jobs so far come from one website, and none of the web search results has been read yet.";
       return fail("web_results_first", why, `Read at least 3 of these first, skipping articles and lists of jobs: ${fromWeb.join(", ")}. Then go on with jobs such as ${job.id}.`);
     }
 
@@ -53,6 +54,11 @@ export const readJob: Tool = {
       if (text === undefined) {
         if (isNew) state.opened.delete(job.id);
         return almostEmpty(job);
+      }
+      const wrong = filterMismatch({ ...job, text }, context.profile.filters);
+      if (wrong) {
+        if (isNew) state.opened.delete(job.id);
+        return fail("filtered_out", `${job.id} does not match the filter the user chose: ${wrong}.`, "Leave this job out and choose another one.");
       }
       const current = text === job.text ? job : registry.update(job.id, { text });
       state.read.set(job.id, current.text);

@@ -26,6 +26,17 @@ npm run build
 
 **Recommended:** also add a free [Tavily](https://app.tavily.com) key in Settings. Without it, jobs come from one website, Himalayas. With it, WhichDoor also searches company hiring pages, job sites such as Wellfound and Shine, and the wider web.
 
+### Filters
+
+| Filter | Choices |
+|---|---|
+| Date posted | Past 24 hours, past week, past month |
+| Workplace | Remote, on-site or hybrid (needs a web search key, unless you name a company) |
+| Job type | Full-time, part-time, contract, internship |
+| Level | Entry, mid, senior |
+
+Code applies the filters, so the AI cannot forget them. Some sites give only the date a job was last updated, and a page that does not state its job type or level can still slip through.
+
 ## How the agent works
 
 An agent is an AI model in a loop, with tools it can ask for. The model decides the next step, and code carries it out.
@@ -181,7 +192,7 @@ npm run check:secrets  # looks for keys in the code and the build
 Run the agent from the command line. Copy `.env.example` to `.env` and add your key first.
 
 ```bash
-node --env-file=.env scripts/agent.ts --role "data analyst" --skills "Python, Excel" --more --what-if "learn SQL"
+node --env-file=.env scripts/agent.ts --role "data analyst" --skills "Python, Excel" --posted week --more --what-if "learn SQL"
 ```
 
 Measure accuracy. This uses your free Gemini allowance, and continues where it stopped if you reach the limit.

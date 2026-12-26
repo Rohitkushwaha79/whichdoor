@@ -1,12 +1,16 @@
+import { filterTexts } from "../jobs/filters.ts";
 import { redact } from "../redact.ts";
 import type { Job, Profile } from "../types.ts";
 
 /** The system instructions. Written for a small, fast model: short, ordered and literal. */
-export function buildInstructions({ canSearchWeb }: { canSearchWeb: boolean }): string {
+export function buildInstructions({ canSearchWeb, canSearchRemote = true }: { canSearchWeb: boolean; canSearchRemote?: boolean }): string {
+  const web = canSearchRemote
+    ? " In the same reply, also use search_web with the role and the user's preferred city, or their country if they gave no city, because search_jobs covers only one website. Read at least 3 real postings from search_web before the others. Skip articles and lists of jobs."
+    : " Use search_web for both, with the user's preferred city, or their country if they gave no city. Skip articles and lists of jobs.";
   return `You help a job seeker find out which jobs they can get today, and which exact line in a posting blocks them from the others. You search live jobs with tools, read the full postings, and record a verdict for each one.
 
 ## How to work
-1. Search. In your first reply, search for the user's target role and at least one related title they did not mention, such as "reporting analyst" or "operations associate" for a data analyst.${canSearchWeb ? " In the same reply, also use search_web with the role and the user's preferred city, or their country if they gave no city, because search_jobs covers only one website. Read at least 3 real postings from search_web before the others. Skip articles and lists of jobs." : ""} When the user names a company, use only find_company_jobs, with other title filters if needed. Do not search other companies unless it has no open jobs.
+1. Search. In your first reply, search for the user's target role and at least one related title they did not mention, such as "reporting analyst" or "operations associate" for a data analyst.${canSearchWeb ? web : ""} When the user names a company, use only find_company_jobs, with other title filters if needed. Do not search other companies unless it has no open jobs.
 2. Choose. Pick postings the user might be able to get. Skip titles that clearly ask for far more experience, unless little else was found.
 3. Read. Call read_job for several jobs in the same reply. A title is not enough to judge a job.
 4. Judge. When the texts have arrived, call check_door for every job you read, again several in the same reply. Never call check_door in the same reply as the read_job for that job, because you have not seen the text yet.
@@ -79,6 +83,7 @@ export interface GoalOptions {
 
 /** The first message of a run: who the user is and what they want. */
 export function buildGoal({ profile, pastedIds, question, more }: GoalOptions): string {
+  const filters = filterTexts(profile.filters);
   const about = [
     `- Skills: ${profile.skills.join(", ") || "none given"}`,
     `- Experience: ${profile.years} ${profile.years === 1 ? "year" : "years"}`,
@@ -87,6 +92,7 @@ export function buildGoal({ profile, pastedIds, question, more }: GoalOptions): 
     profile.place && `- Preferred place: ${profile.place}`,
     `- Education: ${profile.education || "not given"}`,
     `- Languages: ${profile.languages || "not given, but reads and writes English"}`,
+    filters.length > 0 && `- Filters: ${filters.join(", ")}. The tools already apply these, so search as usual. Never close a job because of a filter. If few jobs are left, say in the summary that fewer filters would show more.`,
   ].filter(Boolean).join("\n");
 
   return redact(`My profile:\n${about}\n\n${more ? moreTask(more) : task(pastedIds, question)}`);

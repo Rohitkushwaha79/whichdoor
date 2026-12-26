@@ -104,6 +104,28 @@
           <label for="languages">Languages <span class="optional">optional</span></label>
           <input id="languages" autocomplete="off" maxlength="120" placeholder="English, Hindi">
         </div>
+        <fieldset class="filters" aria-describedby="filters-help">
+          <legend>Filters</legend>
+          <div class="pair">
+          <div class="field">
+            <label for="filter-posted">Date posted</label>
+            <select id="filter-posted"></select>
+          </div>
+          <div class="field">
+            <label for="filter-workplace">Workplace</label>
+            <select id="filter-workplace"></select>
+          </div>
+          <div class="field">
+            <label for="filter-type">Job type</label>
+            <select id="filter-type"></select>
+          </div>
+          <div class="field">
+            <label for="filter-level">Level</label>
+            <select id="filter-level"></select>
+          </div>
+          </div>
+          <p id="filters-help" class="help">Some sites give only the date a job was last updated. Fewer filters find more jobs.</p>
+        </fieldset>
         <div class="profile-actions">
           <button class="primary" type="submit">Find my doors</button>
           <button id="paste-toggle" class="secondary" type="button" aria-expanded="false" aria-controls="paste">Paste a job</button>

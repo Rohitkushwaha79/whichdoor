@@ -43,7 +43,7 @@ export async function startRun({ profile, settings, signal, onEvent, pasted = []
 
   const sources = createSources({ tavilyKey: settings.tavilyKey, serperKey: settings.serperKey });
   const toolbox = createToolbox({ sources, registry, profile });
-  const instructions = buildInstructions({ canSearchWeb: sources.canSearchWeb });
+  const instructions = buildInstructions({ canSearchWeb: sources.canSearchWeb, canSearchRemote: profile.filters?.workplace !== "office" });
   const goal = buildGoal({ profile, pastedIds, question: whatIf?.question, more: more && whatIsLeft(more.previous) });
 
   const outcome = await runAgent({

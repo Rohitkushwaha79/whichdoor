@@ -1,5 +1,6 @@
 import type { Board, SourceJob } from "../types.ts";
 import { SourceError } from "../types.ts";
+import { jobTypeOf } from "./filters.ts";
 import { decodeEntities, htmlToText, tidy } from "./html.ts";
 import type { Http } from "./http.ts";
 import { countryName, namesCountry } from "./location.ts";
@@ -62,7 +63,7 @@ function greenhouseBoardUrl(jobUrl: string | undefined, slug: string): string | 
 interface LeverJob {
   id: string;
   text: string;
-  categories?: { location?: string; allLocations?: string[] };
+  categories?: { location?: string; allLocations?: string[]; commitment?: string };
   country?: string | null;
   createdAt?: number;
   descriptionPlain?: string;
@@ -87,6 +88,7 @@ const lever: BoardSystem = {
         source: "lever",
         date: isoDate(job.createdAt, "posted"),
         pay: leverPay(job.salaryRange),
+        type: jobTypeOf(job.categories?.commitment),
         text: leverText(job),
         ref: `${slug}/${job.id}`,
       })),
@@ -126,6 +128,7 @@ interface AshbyJob {
   publishedAt?: string;
   isListed?: boolean;
   isRemote?: boolean | null;
+  employmentType?: string;
   descriptionPlain?: string;
   descriptionHtml?: string;
   jobUrl: string;
@@ -149,6 +152,7 @@ const ashby: BoardSystem = {
         source: "ashby",
         date: isoDate(job.publishedAt, "posted"),
         pay: (job.shouldDisplayCompensationOnJobPostings !== false && job.compensation?.compensationTierSummary) || undefined,
+        type: jobTypeOf(job.employmentType),
         text: ashbyText(job),
         ref: `${slug}/${job.id}`,
       })),
@@ -181,6 +185,7 @@ interface SmartRecruitersJob {
   name: string;
   location?: { city?: string; country?: string; fullLocation?: string; remote?: boolean };
   releasedDate?: string;
+  typeOfEmployment?: { label?: string };
   company?: { identifier?: string; name?: string };
 }
 interface SmartRecruitersPage { totalFound: number; content: SmartRecruitersJob[] }
@@ -214,6 +219,7 @@ const smartrecruiters: BoardSystem = {
         url: `https://jobs.smartrecruiters.com/${job.company?.identifier ?? slug}/${job.id}`,
         source: "smartrecruiters",
         date: isoDate(job.releasedDate, "posted"),
+        type: jobTypeOf(job.typeOfEmployment?.label),
         ref: `${slug}/${job.id}`,
       })),
     };

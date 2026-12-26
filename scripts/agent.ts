@@ -5,6 +5,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
+import { readFilters } from "../src/jobs/filters.ts";
 import { startRun } from "../src/agent/start.ts";
 import { runToMarkdown } from "../src/log.ts";
 import { canCheckMore } from "../src/panel/format.ts";
@@ -19,6 +20,10 @@ const HELP = `Usage: node --env-file=PATH scripts/agent.ts [options]
   --country CODE        Two letters (default IN)
   --place TEXT          Such as "Pune" or "remote"
   --education TEXT      Such as "Bachelor's degree"
+  --posted CHOICE       day, week or month
+  --workplace CHOICE    remote or office
+  --type CHOICE         full-time, part-time, contract or internship
+  --level CHOICE        entry, mid or senior
   --paste FILE          Check a job saved in a text file. Can be repeated.
   --more                Then check more of the jobs that were found, like the button in the panel
   --what-if TEXT        Ask after the search, such as "learn SQL"
@@ -40,6 +45,10 @@ function readOptions() {
       country: { type: "string", default: "IN" },
       place: { type: "string" },
       education: { type: "string" },
+      posted: { type: "string" },
+      workplace: { type: "string" },
+      type: { type: "string" },
+      level: { type: "string" },
       paste: { type: "string", multiple: true, default: [] },
       more: { type: "boolean", default: false },
       "more-log": { type: "string" },
@@ -59,6 +68,12 @@ function readOptions() {
   if (values.years.trim() === "" || !Number.isFinite(years) || years < 0) throw new Error("--years must be a number, 0 or more.");
   if (!/^[a-z]{2}$/i.test(values.country)) throw new Error("--country must be a two-letter code, such as IN.");
 
+  const { posted, workplace, type, level } = values;
+  const filters = readFilters({ posted, workplace, type, level });
+  for (const [name, value] of Object.entries({ posted, workplace, type, level })) {
+    if (value && !Object.hasOwn(filters ?? {}, name)) throw new Error(`--${name} cannot be "${value}". Use --help for the choices.`);
+  }
+
   // The profile has no company field, so a company is named as part of the role.
   const role = company ? `${values.role || "any job I can get"} at ${company}` : values.role || "the pasted job";
   const profile: Profile = {
@@ -68,6 +83,7 @@ function readOptions() {
     country: values.country.toUpperCase(),
     place: values.place,
     education: values.education,
+    filters,
   };
   const settings: Settings = {
     model: values.model as ModelId,

@@ -1,3 +1,4 @@
+import { readFilters } from "./jobs/filters.ts";
 import type { ModelId, Profile, Run, Settings } from "./types.ts";
 
 // The version is part of each key, so a later release can change a shape without misreading old data.
@@ -30,6 +31,7 @@ export async function saveSettings(settings: Settings): Promise<void> {
 export async function loadProfile(): Promise<Profile | null> {
   const saved = await read(KEYS.profile);
   if (!isObject(saved) || !Array.isArray(saved.skills) || typeof saved.years !== "number" || !Number.isFinite(saved.years)) return null;
+  const filters = readFilters(saved.filters);
   return {
     skills: saved.skills.filter((skill) => typeof skill === "string"),
     years: saved.years,
@@ -38,6 +40,7 @@ export async function loadProfile(): Promise<Profile | null> {
     ...(text(saved.place) && { place: text(saved.place) }),
     ...(text(saved.education) && { education: text(saved.education) }),
     ...(text(saved.languages) && { languages: text(saved.languages) }),
+    ...(filters && { filters }),
   };
 }
 

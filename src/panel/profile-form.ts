@@ -1,5 +1,6 @@
+import { FILTER_CHOICES, readFilters } from "../jobs/filters.ts";
 import type { ResumeProfile } from "../resume/to-profile.ts";
-import type { Profile } from "../types.ts";
+import type { Filters, Profile } from "../types.ts";
 import { countryName, splitSkills } from "./format.ts";
 import { byId, el } from "./dom.ts";
 
@@ -11,6 +12,9 @@ const EXAMPLE: Profile = { skills: ["Python", "Excel"], years: 0, role: "Data an
 const FIELDS = ["role", "skills", "years", "country", "place", "education", "languages"] as const;
 type Field = (typeof FIELDS)[number];
 
+const FILTERS = Object.keys(FILTER_CHOICES) as (keyof Filters)[];
+const ANY: Record<keyof Filters, string> = { posted: "Any time", workplace: "Any", type: "Any", level: "Any" };
+const filterSelect = (name: keyof Filters) => byId<HTMLSelectElement>(`filter-${name}`);
 const input = (id: string) => byId<HTMLInputElement>(id);
 
 export class ProfileForm {
@@ -25,6 +29,10 @@ export class ProfileForm {
     const options = COUNTRIES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
     byId("country").append(...options.map(({ code, name }) => new Option(name, code, code === "IN", code === "IN")));
 
+    for (const name of FILTERS) {
+      filterSelect(name).append(new Option(ANY[name], ""), ...Object.entries(FILTER_CHOICES[name]).map(([value, text]) => new Option(text, value)));
+    }
+
     byId("profile").addEventListener("submit", (event) => {
       event.preventDefault();
       const profile = this.read();
@@ -35,7 +43,8 @@ export class ProfileForm {
       this.unmark((event.target as HTMLElement).id as Field);
     });
     byId("example").addEventListener("click", () => {
-      this.fill(EXAMPLE);
+      const filters = this.readFilters();
+      this.fill({ ...EXAMPLE, ...(filters && { filters }) }); // an example person, but still the user's own filters
       this.changed = true;
     });
     byId("paste-toggle").addEventListener("click", () => this.showPaste(Boolean(byId("paste").hidden)));
@@ -66,6 +75,7 @@ export class ProfileForm {
     input("place").value = profile.place ?? "";
     input("education").value = profile.education ?? "";
     input("languages").value = profile.languages ?? "";
+    for (const name of FILTERS) filterSelect(name).value = profile.filters?.[name] ?? "";
     this.markUsed();
     this.showErrors({});
   }
@@ -153,10 +163,15 @@ export class ProfileForm {
     const place = input("place").value.trim();
     const education = input("education").value.trim();
     const languages = input("languages").value.trim();
+    const filters = this.readFilters();
     return {
       role, skills, years, country: byId<HTMLSelectElement>("country").value,
-      ...(place && { place }), ...(education && { education }), ...(languages && { languages }),
+      ...(place && { place }), ...(education && { education }), ...(languages && { languages }), ...(filters && { filters }),
     };
+  }
+
+  private readFilters(): Filters | undefined {
+    return readFilters(Object.fromEntries(FILTERS.map((name) => [name, filterSelect(name).value])));
   }
 
   private showErrors(errors: { role?: string; skills?: string; years?: string }): boolean {

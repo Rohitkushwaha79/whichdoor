@@ -1,4 +1,4 @@
-import type { SourceJob } from "../types.ts";
+import type { Filters, SourceJob } from "../types.ts";
 import { SourceError } from "../types.ts";
 import { httpsUrl } from "./boards.ts";
 import { tidy } from "./html.ts";
@@ -34,11 +34,12 @@ export async function searchWeb(
   { tavilyKey, serperKey }: WebKeys,
   query: string,
   signal: AbortSignal,
+  posted: NonNullable<Filters["posted"]> = "month",
 ): Promise<{ provider: "tavily" | "serper"; jobs: SourceJob[] }> {
   let tavilyError: SourceError | undefined;
   if (tavilyKey) {
     try {
-      return { provider: "tavily", jobs: toJobs(await tavilySearch(http, tavilyKey, query, signal), query) };
+      return { provider: "tavily", jobs: toJobs(await tavilySearch(http, tavilyKey, query, posted, signal), query) };
     } catch (error) {
       if (!(error instanceof SourceError)) throw error;
       tavilyError = error;
@@ -46,7 +47,7 @@ export async function searchWeb(
   }
   if (!serperKey) throw tavilyError ?? new SourceError("bad_key", "No web search key is set.");
   try {
-    return { provider: "serper", jobs: toJobs(await serperSearch(http, serperKey, query, signal), query) };
+    return { provider: "serper", jobs: toJobs(await serperSearch(http, serperKey, query, posted, signal), query) };
   } catch (error) {
     // Tavily is the main service, so its problem is the one worth reporting.
     throw error instanceof SourceError && tavilyError ? tavilyError : error;
@@ -62,10 +63,10 @@ export async function readWebPage(http: Http, { tavilyKey }: WebKeys, url: strin
   return text;
 }
 
-async function tavilySearch(http: Http, key: string, query: string, signal: AbortSignal): Promise<Found[]> {
+async function tavilySearch(http: Http, key: string, query: string, posted: string, signal: AbortSignal): Promise<Found[]> {
   const search = async (filter: object): Promise<Found[]> => {
     // Old postings are often filled already, so only recent pages are asked for.
-    const body = { query, max_results: ASK_FOR, time_range: "month", ...filter };
+    const body = { query, max_results: ASK_FOR, time_range: posted, ...filter };
     const { results = [] } = await http.postJson<{ results?: { url: string; title: string; content: string }[] }>(
       "https://api.tavily.com/search", body, tavilyHeaders(key), signal);
     return results.map(({ title, url, content }) => ({ title, url, text: content }));
@@ -85,9 +86,9 @@ async function tavilySearch(http: Http, key: string, query: string, signal: Abor
 
 const tavilyHeaders = (key: string) => ({ Authorization: `Bearer ${key}` });
 
-async function serperSearch(http: Http, key: string, query: string, signal: AbortSignal): Promise<Found[]> {
+async function serperSearch(http: Http, key: string, query: string, posted: string, signal: AbortSignal): Promise<Found[]> {
   const { organic = [] } = await http.postJson<{ organic?: { title: string; link: string; snippet?: string }[] }>(
-    "https://google.serper.dev/search", { q: query, gl: "in", num: 10 }, { "X-API-KEY": key }, signal);
+    "https://google.serper.dev/search", { q: query, gl: "in", num: 10, tbs: `qdr:${posted[0]}` }, { "X-API-KEY": key }, signal);
   return organic.map(({ title, link, snippet }) => ({ title, url: link, text: snippet }));
 }
 

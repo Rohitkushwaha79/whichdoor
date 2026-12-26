@@ -58,7 +58,9 @@ const WORTH_RETRYING = new Set(["timeout", "source_down", "rate_limited", "tool_
 const REPEATED = "You already made this exact call, so this is the saved result. Try something different.";
 
 export function createToolbox({ sources, registry, profile }: { sources: JobSources; registry: JobRegistry; profile: Profile }): Toolbox {
-  const tools = new Map(TOOLS.filter((tool) => tool !== searchWeb || sources.canSearchWeb).map((tool) => [tool.name, tool]));
+  // search_jobs lists remote jobs only, so it cannot help someone who wants an office.
+  const isUseful = (tool: Tool) => (tool !== searchWeb || sources.canSearchWeb) && (tool !== searchJobs || profile.filters?.workplace !== "office");
+  const tools = new Map(TOOLS.filter(isUseful).map((tool) => [tool.name, tool]));
   const saved = new Map<string, ToolResult>();
   const state: RunState = {
     opened: new Set(),

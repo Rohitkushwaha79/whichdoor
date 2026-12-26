@@ -213,6 +213,8 @@ textarea { resize: vertical; }
 .profile h2 { font-size: 22px; letter-spacing: -.015em; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
 .pair .field { align-self: start; }
+.filters { margin: 0; padding: 0; border: 0; min-width: 0; }
+.filters legend { padding: 0 0 6px; font: 650 17px var(--display); }
 .profile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .profile-actions .primary { flex: 1 1 150px; }
 .paste { display: grid; gap: 6px; }

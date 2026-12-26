@@ -1,8 +1,10 @@
-import type { Job } from "../types.ts";
+import { applyFilters, filterTexts, preferredCity } from "../jobs/filters.ts";
+import type { Filters, Job } from "../types.ts";
 import type { Tool } from "./index.ts";
 import { fail, WHY } from "./validate.ts";
 
 const MAX_RESULTS = 15;
+const LEVELS: Record<NonNullable<Filters["level"]>, string> = { entry: "Entry-level", mid: "Mid-level", senior: "Senior" };
 const DAY_MS = 24 * 60 * 60_000;
 
 export const searchJobs: Tool = {
@@ -26,25 +28,34 @@ export const searchJobs: Tool = {
   example: { why: "Find entry-level roles that match the goal.", query: "data analyst", country: "IN", level: "Entry-level" },
 
   async run(input, { sources, registry, profile, signal }) {
-    const { query, country, level } = input as { query: string; country: string; level: string };
+    const { query, country, level: guess } = input as { query: string; country: string; level: string };
+    const { filters = {} } = profile;
+    const level = filters.level ? LEVELS[filters.level] : guess;
     if (!/^[a-z]{2}$/i.test(country)) {
       return fail("invalid_input", `"country" must be a two-letter code, not "${country}".`, `The user's country is ${profile.country}. Call search_jobs again with "country": "${profile.country}".`);
     }
 
-    const found = await sources.searchRemote({ query, country: country.toUpperCase(), level }, signal);
+    const found = await sources.searchRemote({ query, country: country.toUpperCase(), level, ...(filters.type && { type: filters.type }), ...(filters.posted && { posted: filters.posted }) }, signal);
     signal.throwIfAborted();
-    if (!found.jobs.length) {
-      return fail("no_results", `No jobs matched '${query}'.`, "Use a shorter, more common title, or set level to 'any'.");
+    const { fitting } = applyFilters(found.jobs, filters);
+    if (!fitting.length) {
+      return fail("no_results", `No jobs matched '${query}'${withFilters(filters)}.`, filters.level ? "Use a shorter, more common title." : "Use a shorter, more common title, or set level to 'any'.");
     }
-    const jobs = uniqueById(found.jobs.slice(0, MAX_RESULTS).map((job) => registry.add(job, "unconfirmed")));
-    const elsewhere = profile.place && !isRemote(profile.place);
+    const jobs = uniqueById(fitting.slice(0, MAX_RESULTS).map((job) => registry.add(job, "unconfirmed")));
+    const city = preferredCity(profile);
     return {
       ok: true,
       data: { total: found.total, shown: jobs.length, jobs: jobs.map(jobRow) },
-      ...(elsewhere && { note: `These are remote jobs, but the user prefers ${profile.place}. If search_web is available, read its results for ${profile.place} first.` }),
+      ...(city && { note: `These are remote jobs, but the user prefers ${city}. If search_web is available, read its results for ${city} first.` }),
     };
   },
 };
+
+/** For messages, such as " with the filters Past week, Remote". Empty without filters. */
+export function withFilters(filters: Filters | undefined): string {
+  const texts = filterTexts(filters);
+  return texts.length ? ` with the user's filters: ${texts.join(", ")}` : "";
+}
 
 /** How a job looks in a list. It never includes a link, so the AI has no link to repeat or change. */
 export function jobRow(job: Job) {
@@ -56,6 +67,7 @@ export function jobRow(job: Job) {
     location: shorten(job.location, 100) || undefined,
     date: dateText(job.date),
     pay: job.pay || undefined,
+    ...(job.type && { type: job.type }),
   };
 }
 
@@ -79,9 +91,4 @@ export function shorten(text: string, max: number): string {
 
 export function uniqueById(jobs: Job[]): Job[] {
   return [...new Map(jobs.map((job) => [job.id, job])).values()];
-}
-
-/** Whether the user only wants remote work, which search_jobs already covers. */
-export function isRemote(place: string): boolean {
-  return /^\W*(?:remote|work from home|wfh|any(?:where)?)\b/i.test(place);
 }

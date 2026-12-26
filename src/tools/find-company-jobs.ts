@@ -1,8 +1,9 @@
+import { filterMismatch } from "../jobs/filters.ts";
 import { urlKey } from "../jobs/registry.ts";
 import type { Board, Job, SourceJob, ToolResult } from "../types.ts";
 import type { Tool, ToolContext } from "./index.ts";
 import { hasRead, unknownJob } from "./read-job.ts";
-import { jobRow, shorten, uniqueById, withoutLinks } from "./search-jobs.ts";
+import { jobRow, shorten, uniqueById, withFilters, withoutLinks } from "./search-jobs.ts";
 import { websiteName } from "./search-web.ts";
 import { fail, WHY } from "./validate.ts";
 
@@ -59,7 +60,9 @@ function guessedNote(board: Board, company: string): string {
 // ---------- Listing ----------
 
 function listJobs(board: Board, titleFilter: string | undefined, match: Match | undefined, { sources, registry, profile }: ToolContext) {
-  const local = board.jobs.filter((job) => sources.isInCountry(job, profile.country));
+  const inCountry = board.jobs.filter((job) => sources.isInCountry(job, profile.country));
+  const local = inCountry.filter((job) => !filterMismatch(job, profile.filters));
+  const leftOut = inCountry.length - local.length;
   const fitting = titleFilter ? local.filter((job) => titleHas(job.title, titleFilter)) : local;
 
   // The first 15 should be the useful ones: possible matches for the repost, then jobs like the user's role.
@@ -73,8 +76,10 @@ function listJobs(board: Board, titleFilter: string | undefined, match: Match | 
   const jobs = uniqueById(best.map((job) => registry.add(job, board.guessed ? "unconfirmed" : "official")));
 
   return {
-    data: { open_jobs: board.jobs.length, in_user_country: local.length, jobs: jobs.map(jobRow) },
-    note: listNote(board, local, fitting, titleFilter, profile.country),
+    data: { open_jobs: board.jobs.length, in_user_country: inCountry.length, ...(leftOut && { left_out_by_filters: leftOut }), jobs: jobs.map(jobRow) },
+    note: leftOut && !local.length
+      ? `${leftOut} open jobs in the user's country do not match${withFilters(profile.filters).replace(" with", "")}. Tell the user that they can remove a filter.`
+      : listNote(board, local, fitting, titleFilter, profile.country),
   };
 }
 

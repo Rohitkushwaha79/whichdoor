@@ -436,6 +436,30 @@ try {
     assert.match(await page.$eval("#past-runs", (select) => select.selectedOptions[0].text), /^More jobs, /);
     passed("Check more jobs goes on with the found jobs and keeps the earlier doors");
 
+    // ---------- Filters ----------
+    await click("#brief-edit");
+    await page.select("#filter-posted", "day");
+    await page.select("#filter-type", "internship");
+    await page.$eval(".filters", (node) => node.scrollIntoView({ block: "center" }));
+    await capture("14-filters");
+    await set("#role", "Busy analyst");
+    await click("#profile .primary");
+    await until(() => /reached its time limit/.test(document.querySelector("#outcome").innerText));
+    assert.deepEqual(await page.evaluate(() => window.lastStart.profile.filters), { posted: "day", type: "internship" });
+    assert.match(await text("#brief"), /Past 24 hours · Internship/);
+    await page.reload();
+    await page.waitForSelector("#brief-edit", { visible: true });
+    await page.evaluate(() => { window.fakeDelay = 10; });
+    await click("#brief-edit");
+    assert.deepEqual(await page.$$eval(".filters select", (all) => all.map((node) => node.value)), ["day", "", "internship", ""], "filters are remembered");
+    await page.select("#filter-workplace", "office");
+    await click("#profile .primary");
+    assert.match(await text("#settings-message"), /On-site jobs come from the web search/);
+    await click("#settings-close");
+    if (await visible("#brief")) await click("#brief-edit");
+    for (const name of ["posted", "workplace", "type"]) await page.select(`#filter-${name}`, "");
+    passed("filters reach the search, are shown and remembered, and office jobs ask for a web search key");
+
     await search("Quantum poet");
     await until(() => /broader role/.test(document.querySelector("#outcome").innerText));
     assert.equal(await visible("#whatif"), false);

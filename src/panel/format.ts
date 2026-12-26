@@ -1,4 +1,5 @@
 // Turns data into the words shown in the panel. Pure functions only, so they are easy to test.
+import { filterTexts } from "../jobs/filters.ts";
 import { unopenedJobs } from "../jobs/unopened.ts";
 import { hasSkills } from "../tools/count-doors.ts";
 import type { BlockerType, Door, Job, Profile, Run, Step, Trust, Verdict } from "../types.ts";
@@ -97,7 +98,7 @@ export function countryName(code: string): string {
 
 export function profileText(profile: Profile): string {
   const place = [countryName(profile.country), profile.place].filter(Boolean).join(", ");
-  return [profile.skills.join(", "), count(profile.years, "year"), place].filter(Boolean).join(" · ");
+  return [profile.skills.join(", "), count(profile.years, "year"), place, ...filterTexts(profile.filters)].filter(Boolean).join(" · ");
 }
 
 /** "learn SQL" becomes "What if I learn SQL?" */

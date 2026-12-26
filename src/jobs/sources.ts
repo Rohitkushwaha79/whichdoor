@@ -17,7 +17,7 @@ export function createSources({ tavilyKey, serperKey, fetch }: SourcesOptions): 
     canSearchWeb: Boolean(keys.tavilyKey || keys.serperKey),
     searchRemote: (query, signal) => searchHimalayas(http, query, signal),
     findBoard: (company, signal) => findBoard(http, company, signal),
-    searchWeb: (query, signal) => searchWeb(http, keys, query, signal),
+    searchWeb: (query, signal, posted) => searchWeb(http, keys, query, signal, posted),
     async readText(job, signal) {
       signal.throwIfAborted();
       const text = job.text || (job.source === "web" ? await readWebPage(http, keys, job.url, signal) : await readBoardJob(http, job, signal));

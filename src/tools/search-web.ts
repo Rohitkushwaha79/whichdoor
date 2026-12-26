@@ -1,6 +1,7 @@
+import { applyFilters, preferredCity, withFilterWords } from "../jobs/filters.ts";
 import type { Job } from "../types.ts";
 import type { Tool } from "./index.ts";
-import { isRemote, jobRow, shorten, uniqueById, withoutLinks } from "./search-jobs.ts";
+import { jobRow, shorten, uniqueById, withFilters, withoutLinks } from "./search-jobs.ts";
 import { fail, WHY } from "./validate.ts";
 
 const MAX_RESULTS = 10;
@@ -22,14 +23,17 @@ export const searchWeb: Tool = {
 
   async run(input, { sources, registry, profile, signal }) {
     const { query } = input as { query: string };
-    const found = await sources.searchWeb(query, signal);
+    const { filters } = profile;
+    const found = await sources.searchWeb(withFilterWords(query, filters), signal, filters?.posted);
     signal.throwIfAborted();
-    if (!found.jobs.length) {
-      return fail("no_results", `The web search found no job postings for '${query}'.`, "Use fewer words, such as a common title and a city, or use search_jobs.");
+    const { fitting } = applyFilters(found.jobs, filters);
+    if (!fitting.length) {
+      return fail("no_results", `The web search found no job postings for '${query}'${withFilters(filters)}.`, "Use fewer words, such as a common title and a city, or use search_jobs.");
     }
-    const jobs = uniqueById(found.jobs.slice(0, MAX_RESULTS).map((job) => registry.add(job, "unconfirmed")));
-    const near = profile.place && !isRemote(profile.place)
-      ? `The user prefers ${profile.place}, so read at least 3 of these now, before any remote job.`
+    const jobs = uniqueById(fitting.slice(0, MAX_RESULTS).map((job) => registry.add(job, "unconfirmed")));
+    const city = preferredCity(profile);
+    const near = city
+      ? `The user prefers ${city}, so read at least 3 of these now, before any remote job.`
       : "Read at least 3 of these too, so that the jobs do not all come from one website.";
     return {
       ok: true,
