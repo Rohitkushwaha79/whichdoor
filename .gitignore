@@ -1,9 +1,25 @@
-node_modules/
-dist/
+# Keys
 .env
 .env.*
 !.env.example
-*.log
-test/eval/cache/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Your own saved jobs
+data/
+
+# Left over from the extension, still on disk after switching branches
+node_modules/
+dist/
 test/browser/shots/
+test/eval/cache/
+
+*.log
 video/
+SPEC.md
+LEARN.md
+PLAN.md

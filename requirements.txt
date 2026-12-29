@@ -1,0 +1,4 @@
+fastmcp[apps]==4.2.12
+prefab-ui==0.22.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
