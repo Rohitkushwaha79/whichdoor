@@ -31,8 +31,85 @@ It opens http://127.0.0.1:8000 in your browser. Only this computer can reach it.
 2. Choose filters: date posted, workplace, job type and level.
 3. Press **Find my doors** and watch each step. **Stop** ends the search and keeps what was checked.
 4. Read the quoted line on each closed job. Use **I know this**, **What if I...** and **Check more jobs**.
+5. Narrow the list with **All**, **Open**, **Closed** or **Not sure**, and move through it page by page.
 
 **What leaves your computer:** Gemini receives your resume text once (without your name, email, phone number and links), then your profile, your requests and the job pages. On the free tier Google may use this content. Tavily and the job sites receive the role, city, country and company names. Your resume file is not saved.
+
+## How it works
+
+```mermaid
+flowchart TB
+    you([You])
+    subgraph local["Your computer"]
+        direction TB
+        page["Browser page<br/>page.py, theme.py"]
+        app["Web server<br/>app.py, views.py"]
+        agent["Agent loop<br/>agent.py, prompts.py"]
+        server["MCP server, the tools<br/>server.py"]
+        rules["Verdict rules<br/>doors.py, posting_lines.py"]
+        search["Job sources<br/>internet.py, boards.py, filters.py"]
+        files[("data folder<br/>profile, saved jobs, past searches")]
+    end
+    gemini["Gemini<br/>the AI model"]
+    web["Tavily, Himalayas,<br/>company job boards"]
+
+    you --> page
+    page -- "asks for /api/state every second,<br/>sends your clicks" --> app
+    app -- "starts a run" --> agent
+    agent -- "history and tool list" --> gemini
+    gemini -- "which tool to call" --> agent
+    agent -- "MCP over stdio" --> server
+    server --> search --> web
+    server --> rules
+    server <--> files
+    app <--> files
+    server -. "needs your yes before changing<br/>or deleting a saved job" .-> app
+
+```
+
+### What happens when you press Find my doors
+
+```mermaid
+sequenceDiagram
+    actor You
+    participant Page as Browser page
+    participant App as app.py
+    participant Agent as agent.py
+    participant AI as Gemini
+    participant Server as server.py
+
+    You->>Page: Find my doors
+    Page->>App: POST /api/runs with your form
+    App->>App: Check the form, save the profile, make a run folder
+    App->>Server: Start it for this run
+    App->>Agent: Run with your profile
+    loop Until the AI stops asking for tools, or a limit is reached
+        Agent->>AI: Everything so far, and the list of tools
+        AI-->>Agent: Call a tool, with a short reason
+        Agent->>Server: search_jobs, read_job, check_door or count_doors
+        Server-->>Agent: Result, or an error saying what to do next
+        Agent-->>App: Record the step
+        Page->>App: GET /api/state (every second)
+        App-->>Page: Steps and jobs so far
+    end
+    Agent-->>App: Short summary
+    App-->>Page: Open, closed and not sure jobs
+    
+```
+
+**The idea that matters:** the AI reads and proposes, and code decides. `check_door` accepts a requirement only if its quote is really in the posting, and the verdict follows from the requirements by rule.
+
+## MCP tools
+
+| Tool | What it does | Kind |
+|---|---|---|
+| `search_jobs`, `find_company_jobs` | Find live jobs on the web and on company job boards | Internet |
+| `read_job` | Read one posting in full | Internet |
+| `check_door` | Check the quotes and decide open, closed or not sure | Rules |
+| `count_doors` | Count the doors, and answer "what if I learn..." | Rules |
+| `save_job`, `list_jobs` | Create and read saved jobs | Local file |
+| `update_job`, `delete_job` | Change and delete saved jobs, after you approve | Local file |
+| `show_dashboard` | A dashboard of saved jobs, made with Prefab | UI |
 
 ## Run the agent in the terminal
 
@@ -42,19 +119,32 @@ python agent.py "Find computer vision jobs in India, check which ones I can get,
 
 It uses the profile you saved in the app. Every tool call and result is printed, and the dashboard opens in your browser.
 
-## How the code is laid out
+## The main parts
 
-| File | What it does |
+| Part | Files | What it does |
+|---|---|---|
+| Screen | `page.py`, `theme.py`, `logo.svg` | Draws the page. It holds no rules |
+| Web server | `app.py`, `views.py` | Routes, one run at a time, and what the screen shows |
+| Agent | `agent.py`, `prompts.py`, `gemini.py` | The loop, its limits, and what the AI is told |
+| Tools | `server.py`, `permissions.py`, `dashboard.py` | The MCP server, approval and read-only mode, the dashboard |
+| Job sources | `internet.py`, `boards.py`, `places.py`, `filters.py` | Web search, company boards, countries, your filters |
+| Verdicts | `doors.py`, `posting_lines.py` | Quote checks and the rules |
+| Your details | `about.py`, `resume.py`, `redact.py` | Profile, resume reading, removing personal details |
+| Storage | `registry.py`, `runs.py`, `tracker.py` | Jobs of one search, past searches, saved jobs |
+| Terminal | `agent.py`, `client.py` | The agent without the web app, and the dashboard alone |
+| Checks | `tests/`, `scripts/` | Tests without an AI, a key check, and an accuracy check |
+
+### What is saved, and where
+
+| File | What is in it |
 |---|---|
-| `app.py`, `page.py`, `views.py` | Web server, screen, and what the screen shows |
-| `theme.py`, `logo.svg` | Colours (light and dark), layout rules, and the logo |
-| `agent.py`, `prompts.py`, `gemini.py` | The agent loop and what the AI is told |
-| `server.py` | The MCP tools |
-| `internet.py`, `boards.py`, `places.py` | Web search, company job boards, countries |
-| `doors.py`, `posting_lines.py` | Quote checks and verdict rules |
-| `filters.py`, `about.py`, `resume.py`, `redact.py` | Filters, profile, resume, removing personal details |
-| `registry.py`, `runs.py`, `tracker.py` | Jobs of a search, past searches, saved jobs |
-| `permissions.py`, `dashboard.py` | Asking you first, and the MCP dashboard |
+| `data/profile.json` | Your form |
+| `data/jobs.json` | The jobs you saved |
+| `data/runs/<time>/input.json` | What one search was asked to do |
+| `data/runs/<time>/jobs.json` | The jobs that search found, and their verdicts. Job texts are deleted after a day |
+| `data/runs/<time>/steps.json` | Every tool call and result, and how the run ended |
+
+The last 20 searches are kept. git ignores the whole `data` folder.
 
 ## Safety
 
@@ -88,6 +178,13 @@ The tests call the tools over MCP, with no AI and no keys:
 
 ```powershell
 pytest
+```
+
+To measure how good the verdicts are (uses your free Gemini allowance, and needs the posting texts
+downloaded by the extension's test):
+
+```powershell
+python scripts/accuracy.py
 ```
 
 Before each commit, check that no key is about to be shared:
