@@ -1,4 +1,10 @@
 fastmcp[apps]==4.2.12
 prefab-ui==0.22.0
+httpx2==2.18.4
+python-dotenv==1.2.5
 pytest==9.2.0
 pytest-asyncio==1.5.0
+fastapi==0.170.2
+uvicorn==0.58.0
+starlette==1.11.2
+pypdf==7.4.2

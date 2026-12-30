@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="WhichDoor">
+  <rect width="64" height="64" rx="14" fill="#26408f"/>
+  <path d="M17 13h30v40H17z" fill="#ffc63d"/>
+  <path d="M17 13l20 6v40l-20-6z" fill="#fff"/>
+  <circle cx="31.5" cy="38" r="2.8" fill="#26408f"/>
+</svg>

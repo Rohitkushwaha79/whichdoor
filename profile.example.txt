@@ -1,0 +1,7 @@
+Job I want: Data analyst
+Experience: 0 years
+Education: BSc Statistics
+Skills I have: Python, Excel, SQL
+Skills I do not have: Power BI
+Lives in: India (Pune, or remote)
+Languages: English, Hindi
